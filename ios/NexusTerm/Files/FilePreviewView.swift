@@ -208,7 +208,7 @@ private final class SandboxUITextView: UITextView {
     }
 
     override var inputAccessoryView: UIView? {
-        get { AppKeyboardInputView.active == nil ? super.inputAccessoryView : nil }
+        get { AppKeyboardInputView.wanted && AppKeyboardInputView.instance != nil ? nil : super.inputAccessoryView }
         set { super.inputAccessoryView = newValue }
     }
 

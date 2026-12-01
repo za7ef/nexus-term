@@ -43,6 +43,8 @@ struct RootView: View {
             if phase == .active { SystemMonitor.shared.start() } else { SystemMonitor.shared.stop() }
         }
         .onAppear {
+            // كيبورد الحقول يُنشأ هنا مرة واحدة بعد جاهزية المشهد وقبل أي حقل نشط
+            AppKeyboardInputView.prepare()
             SystemMonitor.shared.start()
             if !checkedUpdate {
                 checkedUpdate = true

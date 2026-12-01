@@ -124,11 +124,11 @@ struct KeyboardView: View {
         }
         // أسماء المفاتيح الخاصة بلغة الواجهة
         switch key.action {
-        case .tab: return tr("TAB", "جدولة")
-        case .caps: return tr("CAPS", "تثبيت")
+        case .tab: return tr("TAB", "⇥")
+        case .caps: return tr("CAPS", "⇪")
         case .clear: return tr("CLR", "مسح")
         case .space: return settings.arabic ? "مسافة" : ""
-        case .interrupt: return tr("^C", "إيقاف")
+        case .interrupt: return "^C"
         default: return key.label
         }
     }
@@ -180,7 +180,10 @@ private struct KeyButton: View {
         let t = settings.theme
         let lit = pressed || highlighted
         Text(label)
-            .font(Mono.font(13, .medium))
+            .font(Mono.font(label.count > 3 ? 11 : 13, .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(lit ? Color.black : t.accent)
             .background(lit ? t.accent : t.faint.opacity(0.6))
@@ -220,7 +223,18 @@ extension UIResponder {
 
 /// الكيبورد الذي يُركَّب مكان كيبورد الجهاز في أي حقل نصي.
 final class AppKeyboardInputView: UIInputView {
-    static let shared = AppKeyboardInputView()
+    /// يُنشأ مرة واحدة عند بدء التطبيق (prepare)، وليس بشكل كسول داخل دوال UIKit:
+    /// إنشاء UIInputView يجعل UIKit يسأل الحقل النشط عن inputAccessoryView، فإذا كان ذلك
+    /// داخل تهيئة static let كسولة يحدث قفل متداخل في dispatch_once ويُغلق التطبيق.
+    private(set) static var instance: AppKeyboardInputView?
+
+    static func prepare() {
+        guard instance == nil, Thread.isMainThread else { return }
+        instance = AppKeyboardInputView()
+    }
+
+    /// هل كيبورد التطبيق مطلوب؟ لا يلمس الكيبورد نفسه، لاستخدامه داخل inputAccessoryView.
+    static var wanted: Bool { !AppSettings.shared.systemKeyboard }
     static let height: CGFloat = 5 * 34 + 4 * 4 + 16
 
     private let host: UIHostingController<AnyView>
@@ -252,7 +266,7 @@ final class AppKeyboardInputView: UIInputView {
     }
 
     /// كيبورد الحقول، أو nil عند اختيار كيبورد الجهاز من الإعدادات.
-    static var active: UIView? { AppSettings.shared.systemKeyboard ? nil : shared }
+    static var active: UIView? { wanted ? instance : nil }
 
     private static func send(_ event: KeyEvent) {
         guard let responder = UIResponder.current else { return }
@@ -332,15 +346,16 @@ enum WebKeyboard {
         originalAccessory = method_getImplementation(accessoryMethod)
 
         let inputBlock: @convention(block) (AnyObject) -> UIView? = { obj in
-            if enabled, let v = AppKeyboardInputView.active {
-                if !verified { UserDefaults.standard.set(true, forKey: pendingKey) }
-                return v
+            if enabled, AppKeyboardInputView.wanted {
+                // العلم يُحفظ قبل أي عمل، حتى يُعطَّل المسار في التشغيل التالي لو أُغلق التطبيق
+                if !verified { UserDefaults.standard.set(true, forKey: pendingKey); UserDefaults.standard.synchronize() }
+                if let v = AppKeyboardInputView.active { return v }
             }
             guard let imp = originalInput else { return nil }
             return unsafeBitCast(imp, to: Getter.self)(obj, inputSel)
         }
         let accessoryBlock: @convention(block) (AnyObject) -> UIView? = { obj in
-            if enabled, AppKeyboardInputView.active != nil { return nil }
+            if enabled, AppKeyboardInputView.wanted, AppKeyboardInputView.instance != nil { return nil }
             guard let imp = originalAccessory else { return nil }
             return unsafeBitCast(imp, to: Getter.self)(obj, accessorySel)
         }
@@ -359,7 +374,7 @@ final class AppUITextField: UITextField {
     }
 
     override var inputAccessoryView: UIView? {
-        get { AppKeyboardInputView.active == nil ? super.inputAccessoryView : nil }
+        get { AppKeyboardInputView.wanted && AppKeyboardInputView.instance != nil ? nil : super.inputAccessoryView }
         set { super.inputAccessoryView = newValue }
     }
 
