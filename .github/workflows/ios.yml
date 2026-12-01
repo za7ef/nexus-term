@@ -17,7 +17,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: الأدوات
-        run: brew install xcodegen
+        run: |
+          brew install xcodegen
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
       - name: اختبار منطق الطرفية والملفات
         run: python3 tests/check_sources.py
       - name: رقم الإصدار والبناء
