@@ -41,7 +41,7 @@ final class TerminalEngine: ObservableObject {
         ("nslookup <host>", "resolve a hostname", "استعلام DNS عن اسم نطاق"),
         ("curl <url>", "fetch a URL and print the start of it", "جلب رابط وعرض بدايته"),
         ("play <file>", "play audio/video in the floating player", "تشغيل صوت أو فيديو في المشغل العائم"),
-        ("ai [question]", "chat with the on-device model (exit to leave)", "محادثة مع نموذج الجهاز (exit للخروج)"),
+        ("ai [question]", "open the AI chat window (on-device model)", "فتح نافذة محادثة الذكاء الاصطناعي (نموذج الجهاز)"),
         ("open <url|file>", "open in the built-in browser / viewer", "فتح في المتصفح أو العارض الداخلي"),
         ("search <words>", "web search in the built-in browser", "بحث في الويب داخل المتصفح"),
         ("web | files | sys", "switch view", "التنقل بين الأقسام"),
@@ -503,15 +503,9 @@ final class TerminalEngine: ObservableObject {
             SoundFX.shared.play(.denied, volume: 0.5)
             return
         }
-        if !args.isEmpty {
-            askAI(args.joined(separator: " "), keepContext: false)
-            return
-        }
-        aiMode = true
-        TerminalAI.shared.resetChat()
-        print(tr("AI chat (on-device model, offline). Type `exit` to leave.",
-                 "محادثة الذكاء الاصطناعي (نموذج الجهاز، بدون إنترنت). اكتب exit للخروج."), .accent)
-        SoundFX.shared.play(.granted, volume: 0.5)
+        // نافذة المحادثة العائمة؛ مع سؤال يُرسل فيها مباشرة
+        AIChat.shared.open(asking: args.isEmpty ? nil : args.joined(separator: " "))
+        print(tr("AI chat window opened (on-device model, offline).", "فُتحت نافذة محادثة الذكاء الاصطناعي (نموذج الجهاز، بدون إنترنت)."), .system)
     }
 
     private func askAI(_ text: String, keepContext: Bool) {

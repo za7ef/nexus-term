@@ -104,6 +104,8 @@ struct MainView: View {
 
                 MediaPlayerOverlay()
 
+                AIChatOverlay()
+
                 if let toast = router.toast {
                     VStack {
                         Spacer()

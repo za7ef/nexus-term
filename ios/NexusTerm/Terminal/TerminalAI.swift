@@ -16,6 +16,7 @@ final class TerminalAI {
     private init() {}
 
     private var chatSession: AnyObject?
+    private var windowSession: AnyObject?
 
     static let instructions = """
     You are the assistant inside Nexus Term, a sci-fi terminal app on iPhone. \
@@ -49,18 +50,21 @@ final class TerminalAI {
     }
 
     func resetChat() { chatSession = nil }
+    func resetWindow() { windowSession = nil }
 
     /// يرسل السؤال ويستدعي onText بالنص الكامل حتى الآن مع كل جزء جديد.
-    func ask(_ prompt: String, keepContext: Bool, onText: @escaping (String) -> Void) async -> AIReply? {
+    func ask(_ prompt: String, keepContext: Bool, window: Bool = false, onText: @escaping (String) -> Void) async -> AIReply? {
         if let reason = unavailableReason() { return .unavailable(reason) }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             let session: LanguageModelSession
-            if keepContext, let s = chatSession as? LanguageModelSession {
+            if window, let s = windowSession as? LanguageModelSession {
+                session = s
+            } else if !window, keepContext, let s = chatSession as? LanguageModelSession {
                 session = s
             } else {
                 session = LanguageModelSession(instructions: Self.instructions)
-                if keepContext { chatSession = session }
+                if window { windowSession = session } else if keepContext { chatSession = session }
             }
             do {
                 let stream = session.streamResponse(to: prompt)
@@ -74,7 +78,7 @@ final class TerminalAI {
             } catch let e as LanguageModelSession.GenerationError {
                 switch e {
                 case .exceededContextWindowSize:
-                    chatSession = nil
+                    if window { windowSession = nil } else { chatSession = nil }
                     return .failed(tr("The conversation got too long for the model. Context was reset; ask again.",
                                       "المحادثة صارت أطول من قدرة النموذج. تمت إعادة تعيين السياق؛ أعد السؤال."))
                 case .unsupportedLanguageOrLocale:
