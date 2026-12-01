@@ -46,13 +46,14 @@ struct BrowserView: View {
                     .id(tab.id)
             } else {
                 Spacer()
-                Text("NO TABS").font(Mono.font(12)).foregroundStyle(t.dim)
+                Text(tr("NO TABS", "لا توجد تبويبات")).font(Mono.font(12)).foregroundStyle(t.dim)
                 Spacer()
             }
         }
         .onAppear { store.ensureTab() }
         .sheet(isPresented: $showDownloads) {
             DownloadsSheet().environmentObject(settings)
+                .presentationBackground(settings.theme.background)
         }
     }
 
@@ -106,7 +107,7 @@ private struct BrowserTabView: View {
     @ObservedObject var tab: BrowserTab
     @EnvironmentObject private var settings: AppSettings
     @State private var address = ""
-    @FocusState private var addressFocused: Bool
+    @State private var addressFocused = false
 
     var body: some View {
         let t = settings.theme
@@ -116,22 +117,15 @@ private struct BrowserTabView: View {
                     .buttonStyle(HUDButtonStyle()).disabled(!tab.canGoBack).opacity(tab.canGoBack ? 1 : 0.4)
                 Button { tab.webView.goForward() } label: { Image(systemName: "chevron.right") }
                     .buttonStyle(HUDButtonStyle()).disabled(!tab.canGoForward).opacity(tab.canGoForward ? 1 : 0.4)
-                TextField("", text: $address, prompt: Text("URL OR SEARCH").foregroundStyle(t.dim))
-                    .font(Mono.font(12))
-                    .foregroundStyle(t.accent)
-                    .tint(t.accent)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.webSearch)
-                    .submitLabel(.go)
-                    .focused($addressFocused)
+                AppTextField(text: $address, placeholder: tr("URL OR SEARCH", "رابط أو بحث"), keyboardType: .webSearch, returnKey: .go,
+                             focused: $addressFocused) {
+                    if let u = BrowserStore.urlFromInput(address) { tab.load(u) }
+                    addressFocused = false
+                }
+                    .frame(height: 18)
                     .padding(.horizontal, 8).padding(.vertical, 6)
                     .background(t.faint)
                     .overlay(RoundedRectangle(cornerRadius: 3).stroke(addressFocused ? t.accent : t.dim, lineWidth: 1))
-                    .onSubmit {
-                        if let u = BrowserStore.urlFromInput(address) { tab.load(u) }
-                        addressFocused = false
-                    }
                 Button {
                     if tab.isLoading { tab.webView.stopLoading() } else { tab.webView.reload() }
                 } label: { Image(systemName: tab.isLoading ? "xmark" : "arrow.clockwise") }
@@ -152,14 +146,25 @@ private struct BrowserTabView: View {
         .onChange(of: tab.url) { _, newValue in
             if !addressFocused { address = newValue?.absoluteString ?? "" }
         }
-        .alert(item: $tab.dialog) { d in
-            if d.isConfirm {
-                return Alert(title: Text(tab.url?.host ?? "PAGE"), message: Text(d.message),
-                             primaryButton: .default(Text("OK")) { d.respond(true) },
-                             secondaryButton: .cancel(Text("CANCEL")) { d.respond(false) })
+        // نوافذ alert وconfirm من الصفحة بنمط الواجهة بدل التنبيه الرمادي
+        .overlay {
+            if let d = tab.dialog {
+                HUDDialog(title: tab.url?.host ?? tr("PAGE", "الصفحة")) {
+                    ScrollView {
+                        Text(d.message).font(Mono.font(12)).foregroundStyle(t.accent)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 220)
+                    HStack(spacing: 10) {
+                        if d.isConfirm {
+                            Button { tab.dialog = nil; d.respond(false) } label: { Text(tr("Cancel", "إلغاء")).frame(maxWidth: .infinity) }
+                                .buttonStyle(HUDButtonStyle())
+                        }
+                        Button { tab.dialog = nil; d.respond(true) } label: { Text(tr("OK", "موافق")).frame(maxWidth: .infinity) }
+                            .buttonStyle(HUDButtonStyle(active: true))
+                    }
+                }
             }
-            return Alert(title: Text(tab.url?.host ?? "PAGE"), message: Text(d.message),
-                         dismissButton: .default(Text("OK")) { d.respond(true) })
         }
     }
 }
@@ -173,44 +178,49 @@ private struct DownloadsSheet: View {
     var body: some View {
         let t = settings.theme
         NavigationStack {
-            List {
-                if store.downloads.isEmpty {
-                    Text("لا توجد تنزيلات في هذه الجلسة.").foregroundStyle(.secondary)
-                }
-                ForEach(store.downloads) { d in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(d.name).font(Mono.font(12, .semibold))
-                        if let f = d.failed {
-                            Text("FAILED: \(f)").font(Mono.font(10)).foregroundStyle(.red)
-                        } else if d.finished {
-                            Text("/Downloads/\(d.name)").font(Mono.font(10)).foregroundStyle(.secondary)
-                        } else {
-                            ProgressView(value: d.progress).tint(t.accent)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        if d.finished, let u = d.destination {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 10) {
+                        Button(tr("Clear finished", "مسح المكتملة")) { store.clearFinishedDownloads() }
+                            .buttonStyle(HUDButtonStyle())
+                        Button(tr("Open folder", "فتح المجلد")) {
                             dismiss()
-                            router.preview(u)
+                            router.openFiles(at: FileStore.shared.downloads)
+                        }
+                        .buttonStyle(HUDButtonStyle())
+                    }
+                    HUDSection(title: tr("SESSION", "هذه الجلسة")) {
+                        if store.downloads.isEmpty {
+                            Text(tr("No downloads in this session.", "لا توجد تنزيلات في هذه الجلسة."))
+                                .font(Mono.font(12)).foregroundStyle(t.accent.opacity(0.6))
+                        }
+                        ForEach(store.downloads) { d in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(d.name).font(Mono.font(12, .semibold)).foregroundStyle(t.accent)
+                                if let f = d.failed {
+                                    Text(tr("FAILED: ", "فشل: ") + f).font(Mono.font(10)).foregroundStyle(Color(red: 1, green: 0.4, blue: 0.4))
+                                } else if d.finished {
+                                    Text("/Downloads/\(d.name)").font(Mono.font(10)).foregroundStyle(t.accent.opacity(0.6))
+                                } else {
+                                    MeterBar(value: d.progress)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if d.finished, let u = d.destination {
+                                    dismiss()
+                                    router.preview(u)
+                                }
+                            }
+                            if d.id != store.downloads.last?.id { HUDDivider() }
                         }
                     }
                 }
+                .padding(14)
             }
-            .navigationTitle("التنزيلات")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("مسح المكتملة") { store.clearFinishedDownloads() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("فتح المجلد") {
-                        dismiss()
-                        router.openFiles(at: FileStore.shared.downloads)
-                    }
-                }
-            }
+            .hudScreen(tr("DOWNLOADS", "التنزيلات"))
+            .hudCloseButton(tr("Done", "تم")) { dismiss() }
         }
-        .preferredColorScheme(.dark)
     }
 }

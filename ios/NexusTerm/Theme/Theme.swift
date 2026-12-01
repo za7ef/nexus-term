@@ -3,23 +3,30 @@ import SwiftUI
 
 struct AppTheme: Identifiable, Equatable {
     let id: String
-    let name: String
+    let enName: String
+    var arName: String = ""
     let r: Double, g: Double, b: Double
     let background: Color
+
+    var name: String { tr(enName, arName) }
+
+    init(id: String, name: String, ar: String, r: Double, g: Double, b: Double, background: Color) {
+        self.id = id; enName = name; arName = ar; self.r = r; self.g = g; self.b = b; self.background = background
+    }
 
     var accent: Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
     var dim: Color { accent.opacity(0.35) }
     var faint: Color { accent.opacity(0.12) }
 
-    static let tron = AppTheme(id: "tron", name: "TRON", r: 170, g: 207, b: 209,
+    static let tron = AppTheme(id: "tron", name: "TRON", ar: "ترون", r: 170, g: 207, b: 209,
                                background: Color(red: 0.02, green: 0.03, blue: 0.05))
-    static let crimson = AppTheme(id: "crimson", name: "CRIMSON", r: 255, g: 45, b: 70,
+    static let crimson = AppTheme(id: "crimson", name: "CRIMSON", ar: "قرمزي", r: 255, g: 45, b: 70,
                                   background: Color(red: 0.03, green: 0.0, blue: 0.01))
-    static let matrix = AppTheme(id: "matrix", name: "MATRIX", r: 60, g: 255, b: 120,
+    static let matrix = AppTheme(id: "matrix", name: "MATRIX", ar: "ماتريكس", r: 60, g: 255, b: 120,
                                  background: Color(red: 0.0, green: 0.03, blue: 0.01))
-    static let amber = AppTheme(id: "amber", name: "AMBER", r: 255, g: 176, b: 40,
+    static let amber = AppTheme(id: "amber", name: "AMBER", ar: "كهرماني", r: 255, g: 176, b: 40,
                                 background: Color(red: 0.04, green: 0.025, blue: 0.0))
-    static let blade = AppTheme(id: "blade", name: "BLADE", r: 255, g: 110, b: 220,
+    static let blade = AppTheme(id: "blade", name: "BLADE", ar: "بليد", r: 255, g: 110, b: 220,
                                 background: Color(red: 0.03, green: 0.0, blue: 0.04))
 
     static let all: [AppTheme] = [.tron, .crimson, .matrix, .amber, .blade]
@@ -42,6 +49,8 @@ final class AppSettings: ObservableObject {
     @Published var systemKeyboard: Bool { didSet { d.set(systemKeyboard, forKey: "systemKeyboard") } }
     @Published var showMapLocation: Bool { didSet { d.set(showMapLocation, forKey: "showMapLocation") } }
     @Published var homePage: String { didSet { d.set(homePage, forKey: "homePage") } }
+    /// لغة الواجهة: system (تتبع لغة الجهاز) أو ar أو en.
+    @Published var language: String { didSet { d.set(language, forKey: "language") } }
 
     private init() {
         let d = UserDefaults.standard
@@ -55,9 +64,30 @@ final class AppSettings: ObservableObject {
         systemKeyboard = d.bool(forKey: "systemKeyboard")
         showMapLocation = d.bool(forKey: "showMapLocation")
         homePage = d.string(forKey: "homePage") ?? "https://duckduckgo.com"
+        language = d.string(forKey: "language") ?? "system"
+    }
+
+    /// هل الواجهة بالعربية الآن.
+    var arabic: Bool {
+        switch language {
+        case "ar": return true
+        case "en": return false
+        default: return (Locale.preferredLanguages.first ?? "en").hasPrefix("ar")
+        }
     }
 
     var theme: AppTheme { AppTheme.named(themeID) }
+}
+
+/// نص الواجهة باللغة المختارة: الإنجليزي أولًا ثم العربي.
+func tr(_ en: String, _ ar: String) -> String { AppSettings.shared.arabic ? ar : en }
+
+/// هل يبدأ النص بحرف عربي (لمحاذاة أسطر الطرفية من اليمين).
+func startsRTL(_ s: String) -> Bool {
+    // يُنظر لأول حرف غير المسافات فقط، حتى لا تنقلب أسطر مثل شعار sysinfo التي تبدأ برموز
+    guard let u = s.unicodeScalars.first(where: { !CharacterSet.whitespaces.contains($0) }) else { return false }
+    let v = u.value
+    return (0x0600...0x06FF).contains(v) || (0x0750...0x077F).contains(v) || (0xFB50...0xFEFF).contains(v)
 }
 
 enum Mono {

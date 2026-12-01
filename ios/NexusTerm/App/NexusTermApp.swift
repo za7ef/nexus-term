@@ -9,6 +9,9 @@ struct NexusTermApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(settings)
+                // اتجاه الواجهة يتبع اللغة المختارة: من اليمين لليسار في العربية
+                .environment(\.layoutDirection, settings.arabic ? .rightToLeft : .leftToRight)
+                .environment(\.locale, Locale(identifier: settings.arabic ? "ar" : "en"))
                 .preferredColorScheme(.dark)
                 .statusBarHidden(true)
                 .persistentSystemOverlays(.hidden)
@@ -119,6 +122,7 @@ struct MainView: View {
         }
         .sheet(isPresented: $router.showSettings) {
             SettingsView().environmentObject(settings)
+                .presentationBackground(settings.theme.background)
         }
         .fullScreenCover(item: Binding(get: { router.previewFile.map(PreviewTarget.init) },
                                        set: { router.previewFile = $0?.url })) { target in
@@ -128,7 +132,7 @@ struct MainView: View {
             UpdateSheet(release: release,
                         onLater: { updater.later() },
                         onUpdate: { updater.dismiss() })
-                .preferredColorScheme(.dark)
+                .environmentObject(settings)
         }
     }
 
@@ -149,7 +153,7 @@ struct MainView: View {
                         .frame(width: 18, height: 14)
                 }
                 .buttonStyle(HUDButtonStyle(active: router.tab == tab))
-                .accessibilityLabel(tab.rawValue)
+                .accessibilityLabel(tab.title)
             }
             if router.tab == .term && !settings.systemKeyboard {
                 Button { keyboardVisible.toggle(); SoundFX.shared.play(.keyboard, volume: 0.5) } label: {
@@ -187,9 +191,9 @@ struct MainView: View {
                 }
             }
         case .files:
-            Panel(title: "FILESYSTEM", trailing: "PRIVATE") { FilesView() }
+            Panel(title: tr("FILESYSTEM", "نظام الملفات"), trailing: tr("PRIVATE", "خاص")) { FilesView() }
         case .web:
-            Panel(title: "BROWSER", trailing: "\(BrowserStore.shared.tabs.count) TABS") { BrowserView() }
+            Panel(title: tr("BROWSER", "المتصفح"), trailing: "\(BrowserStore.shared.tabs.count) \(tr("TABS", "تبويبات"))") { BrowserView() }
         }
     }
 }

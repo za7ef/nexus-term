@@ -75,37 +75,44 @@ struct UpdateSheet: View {
     let release: AppRelease
     let onLater: () -> Void
     let onUpdate: () -> Void
+    @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
+        let t = settings.theme
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("تحديث جديد متوفر").font(.title2.bold())
-                    Text("الإصدار \(release.version) (بناء \(release.build))")
-                        .foregroundStyle(.secondary)
-                    Text("ما الجديد").font(.headline)
-                    Text(release.notes.isEmpty ? "لا توجد ملاحظات لهذا الإصدار." : release.notes)
-                        .font(.body)
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(tr("New update available", "تحديث جديد متوفر")).font(Mono.font(18, .bold)).shadow(color: t.accent.opacity(0.6), radius: 4)
+                    Text(tr("Version \(release.version) (Build \(release.build))", "الإصدار \(release.version) (بناء \(release.build))"))
+                        .font(Mono.font(12)).foregroundStyle(t.accent.opacity(0.7))
+                    HUDSection(title: tr("What's new", "ما الجديد")) {
+                        Text(release.notes.isEmpty ? tr("No notes for this release.", "لا توجد ملاحظات لهذا الإصدار.") : release.notes)
+                            .font(Mono.font(12))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
+                .foregroundStyle(t.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
+                .padding(14)
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 12) {
-                    Button("لاحقًا") { onLater() }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity)
+                    Button { onLater() } label: { Text(tr("Later", "لاحقًا")).frame(maxWidth: .infinity) }
+                        .buttonStyle(HUDButtonStyle())
                     // صفحة الإصدار تُفتح في المتصفح الداخلي للتطبيق
-                    Button("تحديث") {
+                    Button {
                         onUpdate()
                         Router.shared.openURL(release.url, newTab: true)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .frame(maxWidth: .infinity)
+                    } label: { Text(tr("Update", "تحديث")).frame(maxWidth: .infinity) }
+                        .buttonStyle(HUDButtonStyle(active: true))
                 }
-                .padding()
+                .padding(14)
+                .background(t.background)
             }
+            .hudScreen(tr("UPDATE", "تحديث"))
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(t.background)
     }
 }

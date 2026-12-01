@@ -22,6 +22,19 @@ struct JSDialog: Identifiable {
 
 /// WKWebView دون خيارات «مشاركة» و«بحث في الويب» و«بحث عن» في قائمة النص، حتى لا يخرج أي محتوى من التطبيق.
 final class SandboxWebView: WKWebView {
+    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        WebKeyboard.install(in: self)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // يُعاد التركيب لأن WebKit قد ينشئ عرض المحتوى من جديد بعد تعطّل عملية الويب
+        WebKeyboard.install(in: self)
+    }
+
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         builder.remove(menu: .share)
@@ -46,7 +59,7 @@ enum SandboxMenu {
 final class BrowserTab: NSObject, ObservableObject, Identifiable {
     let id = UUID()
     let webView: WKWebView
-    @Published var title: String = "NEW TAB"
+    @Published var title: String = tr("NEW TAB", "تبويب جديد")
     @Published var url: URL?
     @Published var canGoBack = false
     @Published var canGoForward = false
@@ -100,7 +113,7 @@ extension BrowserTab: WKNavigationDelegate {
         let url = navigationAction.request.url
         if !Self.allowedScheme(url) {
             // لا يُسلَّم أي رابط لتطبيق آخر أو لسفاري
-            blockedMessage = "BLOCKED EXTERNAL SCHEME: \(url?.scheme ?? "?")://"
+            blockedMessage = tr("BLOCKED EXTERNAL SCHEME: ", "رابط خارجي محظور: ") + "\(url?.scheme ?? "?")://"
             SoundFX.shared.play(.denied, volume: 0.6)
             return (.cancel, preferences)
         }
@@ -140,7 +153,7 @@ extension BrowserTab: WKNavigationDelegate {
         let ns = error as NSError
         // إلغاء التحميل لصالح تنزيل أو تنقل جديد ليس خطأ
         if ns.code == NSURLErrorCancelled || ns.code == 102 { return }
-        blockedMessage = "ERROR: \(error.localizedDescription)"
+        blockedMessage = tr("ERROR: ", "خطأ: ") + error.localizedDescription
         SoundFX.shared.play(.error, volume: 0.5)
     }
 }
@@ -160,13 +173,13 @@ extension BrowserTab: WKUIDelegate {
         guard let link = elementInfo.linkURL, Self.allowedScheme(link) else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
             UIMenu(title: link.absoluteString, children: [
-                UIAction(title: "فتح", image: UIImage(systemName: "arrow.up.right.square")) { _ in
+                UIAction(title: tr("Open", "فتح"), image: UIImage(systemName: "arrow.up.right.square")) { _ in
                     Task { @MainActor in self?.load(link) }
                 },
-                UIAction(title: "فتح في تبويب جديد", image: UIImage(systemName: "plus.square.on.square")) { _ in
+                UIAction(title: tr("Open in new tab", "فتح في تبويب جديد"), image: UIImage(systemName: "plus.square.on.square")) { _ in
                     Task { @MainActor in self?.store?.addTab(url: link) }
                 },
-                UIAction(title: "نسخ الرابط", image: UIImage(systemName: "link")) { _ in
+                UIAction(title: tr("Copy link", "نسخ الرابط"), image: UIImage(systemName: "link")) { _ in
                     UIPasteboard.general.url = link
                 },
             ])
@@ -285,7 +298,7 @@ final class BrowserStore: NSObject, ObservableObject {
         progressBag[itemID] = download.progress.publisher(for: \.fractionCompleted)
             .receive(on: RunLoop.main)
             .sink { [weak self] v in self?.update(itemID) { $0.progress = v } }
-        Router.shared.showToast("DOWNLOAD STARTED")
+        Router.shared.showToast(tr("DOWNLOAD STARTED", "بدأ التنزيل"))
     }
 
     private func update(_ id: UUID, _ change: (inout DownloadItem) -> Void) {
@@ -316,7 +329,7 @@ extension BrowserStore: WKDownloadDelegate {
             update(id) { $0.finished = true; $0.progress = 1 }
             progressBag[id] = nil
             let name = downloads.first { $0.id == id }?.name ?? ""
-            Router.shared.showToast("SAVED /Downloads/\(name)")
+            Router.shared.showToast(tr("SAVED ", "حُفظ في ") + "/Downloads/\(name)")
         }
         SoundFX.shared.play(.granted, volume: 0.6)
     }

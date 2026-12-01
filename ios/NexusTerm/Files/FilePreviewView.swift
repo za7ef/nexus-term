@@ -29,16 +29,9 @@ struct FilePreviewView: View {
                 default: HexPreview(url: url)
                 }
             }
-            .navigationTitle(url.lastPathComponent)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("إغلاق") { dismiss() }
-                }
-            }
+            .hudScreen(url.lastPathComponent)
+            .hudCloseButton(tr("Close", "إغلاق")) { dismiss() }
         }
-        .preferredColorScheme(.dark)
-        .tint(t.accent)
     }
 }
 
@@ -62,7 +55,7 @@ private struct ImagePreview: View {
                 .onTapGesture(count: 2) { scale = 1; lastScale = 1 }
             }
         } else {
-            Text("UNREADABLE IMAGE").font(Mono.font(12))
+            Text(tr("UNREADABLE IMAGE", "تعذّر عرض الصورة")).font(Mono.font(12))
         }
     }
 }
@@ -106,7 +99,7 @@ private struct HTMLPreview: View {
         VStack(spacing: 14) {
             Image(systemName: "globe").font(.system(size: 40))
             Text(url.lastPathComponent).font(Mono.font(12))
-            Button("OPEN IN BROWSER") {
+            Button(tr("OPEN IN BROWSER", "فتح في المتصفح")) {
                 dismiss()
                 router.openURL(url, newTab: true)
             }
@@ -132,11 +125,11 @@ private struct TextPreview: View {
             SandboxTextEditor(text: $text, color: UIColor(t.accent), editable: !truncated)
                 .background(t.background)
             HStack {
-                Text(truncated ? "READ ONLY: FILE TOO LARGE" : (status ?? "\(text.count) CHARS"))
+                Text(truncated ? tr("READ ONLY: FILE TOO LARGE", "للقراءة فقط: الملف كبير") : (status ?? "\(text.count) \(tr("CHARS", "حرف"))"))
                     .font(Mono.font(9)).foregroundStyle(t.dim)
                 Spacer()
                 if !truncated && text != original {
-                    Button("SAVE") { save() }.buttonStyle(HUDButtonStyle())
+                    Button(tr("SAVE", "حفظ")) { save() }.buttonStyle(HUDButtonStyle())
                 }
             }
             .padding(.horizontal, 8).padding(.bottom, 6)
@@ -156,10 +149,10 @@ private struct TextPreview: View {
         do {
             try FileStore.shared.write(text, to: url, append: false)
             original = text
-            status = "SAVED"
+            status = tr("SAVED", "تم الحفظ")
             SoundFX.shared.play(.granted, volume: 0.5)
         } catch {
-            status = "ERR: \(error.localizedDescription)"
+            status = tr("ERR: ", "خطأ: ") + error.localizedDescription
             SoundFX.shared.play(.error, volume: 0.5)
         }
     }
@@ -173,6 +166,7 @@ private struct HexPreview: View {
     var body: some View {
         ScrollView {
             Text(dump)
+                .environment(\.layoutDirection, .leftToRight)
                 .font(Mono.font(10))
                 .foregroundStyle(settings.theme.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,12 +174,12 @@ private struct HexPreview: View {
         }
         .onAppear {
             let size = FileStore.shared.sizeOfItem(url)
-            var out = "FILE: \(url.lastPathComponent)\nSIZE: \(formatBytes(Double(size))) (\(size) bytes)\nTYPE: \(url.pathExtension.isEmpty ? "unknown" : url.pathExtension.uppercased())\n\n"
+            var out = tr("FILE: ", "الملف: ") + url.lastPathComponent + "\n" + tr("SIZE: ", "الحجم: ") + "\(formatBytes(Double(size))) (\(size) \(tr("bytes", "بايت")))\n" + tr("TYPE: ", "النوع: ") + (url.pathExtension.isEmpty ? tr("unknown", "غير معروف") : url.pathExtension.uppercased()) + "\n\n"
             if let h = try? FileHandle(forReadingFrom: url) {
                 let data = (try? h.read(upToCount: 1024)) ?? Data()
                 try? h.close()
                 out += HexPreview.hexDump(data)
-                if size > 1024 { out += "\n… (first 1024 bytes)" }
+                if size > 1024 { out += tr("\n… (first 1024 bytes)", "\n… (أول 1024 بايت)") }
             }
             dump = out
         }
@@ -208,6 +202,16 @@ private struct HexPreview: View {
 
 /// محرر نص مبني على UITextView دون خيارات المشاركة والبحث في الويب في قائمة التحديد.
 private final class SandboxUITextView: UITextView {
+    override var inputView: UIView? {
+        get { AppKeyboardInputView.active ?? super.inputView }
+        set { super.inputView = newValue }
+    }
+
+    override var inputAccessoryView: UIView? {
+        get { AppKeyboardInputView.active == nil ? super.inputAccessoryView : nil }
+        set { super.inputAccessoryView = newValue }
+    }
+
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         builder.remove(menu: .share)

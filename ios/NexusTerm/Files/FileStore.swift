@@ -53,12 +53,12 @@ enum FileError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .outsideRoot: return "path is outside the sandbox"
-        case .notFound(let p): return "\(p): no such file or directory"
-        case .exists(let p): return "\(p): already exists"
-        case .notDirectory(let p): return "\(p): not a directory"
-        case .isDirectory(let p): return "\(p): is a directory"
-        case .invalidName: return "invalid name"
+        case .outsideRoot: return tr("path is outside the sandbox", "المسار خارج حاوية التطبيق")
+        case .notFound(let p): return tr("\(p): no such file or directory", "\(p): لا يوجد ملف أو مجلد بهذا الاسم")
+        case .exists(let p): return tr("\(p): already exists", "\(p): موجود من قبل")
+        case .notDirectory(let p): return tr("\(p): not a directory", "\(p): ليس مجلدًا")
+        case .isDirectory(let p): return tr("\(p): is a directory", "\(p): مجلد (استخدم rm -r)")
+        case .invalidName: return tr("invalid name", "اسم غير صالح")
         }
     }
 }
@@ -83,6 +83,10 @@ final class FileStore {
             This storage lives only inside the app.
             Browser downloads are saved in /Downloads.
             Type `help` in the terminal for available commands.
+
+            مساحة خاصة داخل التطبيق فقط.
+            تنزيلات المتصفح تُحفظ في /Downloads.
+            اكتب help أو مساعدة في الطرفية لعرض الأوامر.
             """
             try? text.write(to: readme, atomically: true, encoding: .utf8)
         }

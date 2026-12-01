@@ -238,26 +238,37 @@ final class SystemMonitor: ObservableObject {
     // MARK: - نصوص جاهزة
 
     var batteryText: String {
-        guard batteryLevel >= 0 else { return "N/A" }
+        guard batteryLevel >= 0 else { return tr("N/A", "غير متاح") }
         return "\(Int((batteryLevel * 100).rounded()))%"
     }
 
     var batteryStateText: String {
         switch batteryState {
-        case .charging: return "CHARGING"
-        case .full: return "FULL"
-        case .unplugged: return "ON BATTERY"
-        default: return "UNKNOWN"
+        case .charging: return tr("CHARGING", "يشحن")
+        case .full: return tr("FULL", "مكتمل")
+        case .unplugged: return tr("ON BATTERY", "على البطارية")
+        default: return tr("UNKNOWN", "غير معروف")
+        }
+    }
+
+    /// اسم نوع الاتصال بلغة الواجهة (القيمة المخزنة رمز إنجليزي ثابت).
+    static func connectionLabel(_ code: String) -> String {
+        switch code {
+        case "OFFLINE": return tr("OFFLINE", "غير متصل")
+        case "WIFI": return "Wi-Fi"
+        case "CELLULAR": return tr("CELLULAR", "بيانات الجوال")
+        case "ETHERNET": return "Ethernet"
+        default: return tr("OTHER", "أخرى")
         }
     }
 
     var thermalText: String {
         switch thermal {
-        case .nominal: return "NOMINAL"
-        case .fair: return "FAIR"
-        case .serious: return "SERIOUS"
-        case .critical: return "CRITICAL"
-        @unknown default: return "UNKNOWN"
+        case .nominal: return tr("NOMINAL", "طبيعية")
+        case .fair: return tr("FAIR", "مقبولة")
+        case .serious: return tr("SERIOUS", "مرتفعة")
+        case .critical: return tr("CRITICAL", "حرجة")
+        @unknown default: return tr("UNKNOWN", "غير معروفة")
         }
     }
 }

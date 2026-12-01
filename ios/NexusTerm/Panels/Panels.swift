@@ -6,7 +6,7 @@ struct ClockPanel: View {
     @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
-        Panel(title: "CLOCK", trailing: mon.now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())) {
+        Panel(title: tr("CLOCK", "الساعة"), trailing: mon.now.formatted(Date.FormatStyle(locale: Locale(identifier: settings.arabic ? "ar" : "en")).weekday(.abbreviated).day().month(.abbreviated).year())) {
             HStack(alignment: .firstTextBaseline) {
                 Text(mon.now.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))
                     .font(Mono.font(30, .light))
@@ -14,7 +14,7 @@ struct ClockPanel: View {
                     .shadow(color: settings.theme.accent.opacity(0.6), radius: 6)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("UPTIME").font(Mono.font(8)).opacity(0.6)
+                    Text(tr("UPTIME", "مدة التشغيل")).font(Mono.font(8)).opacity(0.6)
                     Text(formatDuration(mon.uptime)).font(Mono.font(11))
                 }
             }
@@ -43,14 +43,14 @@ struct SystemPanel: View {
     @ObservedObject var mon = SystemMonitor.shared
 
     var body: some View {
-        Panel(title: "SYSTEM", trailing: DeviceInfo.identifier) {
+        Panel(title: tr("SYSTEM", "النظام"), trailing: DeviceInfo.identifier) {
             VStack(spacing: 3) {
-                InfoRow(key: "MODEL", value: DeviceInfo.modelName)
-                InfoRow(key: "OS", value: "\(DeviceInfo.systemVersion) (\(DeviceInfo.osBuild))")
-                InfoRow(key: "KERNEL", value: DeviceInfo.kernel)
-                InfoRow(key: "CORES", value: "\(DeviceInfo.activeCores)/\(DeviceInfo.coreCount)")
-                InfoRow(key: "THERMAL", value: mon.thermalText)
-                InfoRow(key: "SCREEN", value: DeviceInfo.screen)
+                InfoRow(key: tr("MODEL", "الطراز"), value: DeviceInfo.modelName)
+                InfoRow(key: tr("OS", "iOS"), value: "\(DeviceInfo.systemVersion) (\(DeviceInfo.osBuild))")
+                InfoRow(key: tr("KERNEL", "النواة"), value: DeviceInfo.kernel)
+                InfoRow(key: tr("CORES", "الأنوية"), value: "\(DeviceInfo.activeCores)/\(DeviceInfo.coreCount)")
+                InfoRow(key: tr("THERMAL", "الحرارة"), value: mon.thermalText)
+                InfoRow(key: tr("SCREEN", "الشاشة"), value: DeviceInfo.screen)
             }
         }
     }
@@ -62,7 +62,7 @@ struct CPUPanel: View {
 
     var body: some View {
         let t = settings.theme
-        Panel(title: "CPU USAGE", trailing: "\(DeviceInfo.coreCount) CORES · \(Int(mon.cpuTotal * 100))%") {
+        Panel(title: tr("CPU USAGE", "استهلاك CPU"), trailing: "\(DeviceInfo.coreCount) \(tr("CORES", "أنوية")) · \(Int(mon.cpuTotal * 100))%") {
             ZStack {
                 LineGraph(values: mon.cpuHistory)
                     .stroke(t.accent, lineWidth: 1.2)
@@ -82,9 +82,9 @@ struct CPUPanel: View {
                 }
             }
             HStack {
-                Text("THREADS \(mon.threads)")
+                Text("\(tr("THREADS", "الخيوط")) \(mon.threads)")
                 Spacer()
-                Text("APP \(formatBytes(mon.appMemory))")
+                Text("\(tr("APP", "التطبيق")) \(formatBytes(mon.appMemory))")
             }
             .font(Mono.font(9)).foregroundStyle(t.accent.opacity(0.6))
         }
@@ -99,7 +99,7 @@ struct MemoryPanel: View {
     var body: some View {
         let t = settings.theme
         let total = max(mon.memTotal, 1)
-        Panel(title: "MEMORY", trailing: "\(formatBytes(mon.memUsed)) / \(formatBytes(mon.memTotal))") {
+        Panel(title: tr("MEMORY", "الذاكرة RAM"), trailing: "\(formatBytes(mon.memUsed)) / \(formatBytes(mon.memTotal))") {
             Canvas { ctx, size in
                 let cols = 40, rows = 8
                 let cell = min(size.width / CGFloat(cols), size.height / CGFloat(rows))
@@ -120,9 +120,9 @@ struct MemoryPanel: View {
             }
             .frame(height: 58)
             HStack(spacing: 10) {
-                legend("WIRED", 1, mon.memWired)
-                legend("ACTIVE", 0.7, mon.memActive)
-                legend("COMPR", 0.4, mon.memCompressed)
+                legend(tr("WIRED", "مثبتة"), 1, mon.memWired)
+                legend(tr("ACTIVE", "نشطة"), 0.7, mon.memActive)
+                legend(tr("COMPR", "مضغوطة"), 0.4, mon.memCompressed)
             }
         }
     }
@@ -141,9 +141,9 @@ struct StoragePanel: View {
 
     var body: some View {
         let used = mon.diskTotal - mon.diskFree
-        Panel(title: "STORAGE", trailing: "\(formatBytes(mon.diskFree)) FREE") {
+        Panel(title: tr("STORAGE", "التخزين"), trailing: "\(formatBytes(mon.diskFree)) \(tr("FREE", "متاح"))") {
             MeterBar(value: mon.diskTotal > 0 ? used / mon.diskTotal : 0)
-            InfoRow(key: "USED", value: "\(formatBytes(used)) / \(formatBytes(mon.diskTotal))")
+            InfoRow(key: tr("USED", "المستخدم"), value: "\(formatBytes(used)) / \(formatBytes(mon.diskTotal))")
         }
     }
 }
@@ -152,10 +152,10 @@ struct BatteryPanel: View {
     @ObservedObject var mon = SystemMonitor.shared
 
     var body: some View {
-        Panel(title: "POWER", trailing: mon.batteryStateText) {
+        Panel(title: tr("POWER", "الطاقة"), trailing: mon.batteryStateText) {
             MeterBar(value: max(mon.batteryLevel, 0))
-            InfoRow(key: "LEVEL", value: mon.batteryText)
-            InfoRow(key: "LOW POWER", value: mon.lowPower ? "ON" : "OFF")
+            InfoRow(key: tr("LEVEL", "الشحن"), value: mon.batteryText)
+            InfoRow(key: tr("LOW POWER", "توفير الطاقة"), value: mon.lowPower ? tr("ON", "مفعّل") : tr("OFF", "متوقف"))
         }
     }
 }
@@ -167,10 +167,10 @@ struct NetworkPanel: View {
 
     var body: some View {
         let t = settings.theme
-        Panel(title: "NETWORK STATUS", trailing: mon.connection) {
-            InfoRow(key: "STATE", value: mon.online ? "ONLINE" : "OFFLINE")
+        Panel(title: tr("NETWORK STATUS", "حالة الشبكة"), trailing: SystemMonitor.connectionLabel(mon.connection)) {
+            InfoRow(key: tr("STATE", "الحالة"), value: mon.online ? tr("ONLINE", "متصل") : tr("OFFLINE", "غير متصل"))
             if let info = geo.info {
-                InfoRow(key: "PUBLIC IP", value: info.ip)
+                InfoRow(key: tr("PUBLIC IP", "IP العام"), value: info.ip)
             }
             ForEach(Array(mon.localIPs.enumerated()), id: \.offset) { _, item in
                 InfoRow(key: item.0.uppercased(), value: item.1)
@@ -191,7 +191,7 @@ struct NetworkPanel: View {
             }
             .font(Mono.font(10)).foregroundStyle(t.accent)
             HStack {
-                Text("TOTAL ↓ \(formatBytes(mon.rxTotal))")
+                Text("\(tr("TOTAL", "الإجمالي")) ↓ \(formatBytes(mon.rxTotal))")
                 Spacer()
                 Text("↑ \(formatBytes(mon.txTotal))")
             }
@@ -209,10 +209,10 @@ struct StatusStrip: View {
         let t = settings.theme
         HStack(spacing: 8) {
             mini("CPU", mon.cpuTotal, "\(Int(mon.cpuTotal * 100))%")
-            mini("MEM", mon.memUsed / max(mon.memTotal, 1), "\(Int(mon.memUsed / max(mon.memTotal, 1) * 100))%")
-            mini("BAT", max(mon.batteryLevel, 0), mon.batteryText)
+            mini(tr("MEM", "RAM"), mon.memUsed / max(mon.memTotal, 1), "\(Int(mon.memUsed / max(mon.memTotal, 1) * 100))%")
+            mini(tr("BAT", "البطارية"), max(mon.batteryLevel, 0), mon.batteryText)
             VStack(alignment: .leading, spacing: 2) {
-                Text("NET").font(Mono.font(8)).opacity(0.6)
+                Text(tr("NET", "الشبكة")).font(Mono.font(8)).opacity(0.6)
                 Text("↓\(formatBytes(mon.rxRate))").font(Mono.font(8)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

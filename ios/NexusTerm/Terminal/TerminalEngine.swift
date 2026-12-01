@@ -24,40 +24,41 @@ final class TerminalEngine: ObservableObject {
     private let fs = FileStore.shared
     private let maxLines = 1500
 
-    static let commands: [(String, String)] = [
-        ("help", "show this list"),
-        ("clear", "clear the screen"),
-        ("sysinfo", "system overview (alias: neofetch)"),
-        ("cpu", "per-core CPU load"),
-        ("mem", "memory usage"),
-        ("disk", "storage usage"),
-        ("battery", "battery and thermal state"),
-        ("net", "network status and traffic"),
-        ("ip", "local and public IP addresses"),
-        ("ping <host> [n]", "HTTPS round-trip time (n requests)"),
-        ("nslookup <host>", "resolve a hostname"),
-        ("curl <url>", "fetch a URL and print the start of it"),
-        ("open <url|file>", "open in the built-in browser / viewer"),
-        ("search <words>", "web search in the built-in browser"),
-        ("web | files | sys", "switch view"),
-        ("ls [-la] [path]", "list files"),
-        ("cd <path>", "change directory"),
-        ("pwd", "print working directory"),
-        ("tree [path]", "directory tree"),
-        ("cat <file>", "print a text file"),
-        ("head/tail <file>", "first/last 10 lines"),
-        ("touch <file>", "create an empty file"),
-        ("mkdir <dir>", "create a directory"),
-        ("rm [-r] <path>", "delete a file or directory"),
-        ("mv <from> <to>", "move or rename"),
-        ("cp <from> <to>", "copy"),
-        ("du [path]", "size of a file or directory"),
-        ("echo <text> [> file]", "print text, or write/append (>>) to a file"),
-        ("history", "command history"),
-        ("date | uptime | whoami | hostname | uname", "basics"),
-        ("theme [name]", "list or switch color theme"),
-        ("sound on|off", "toggle interface sounds"),
-        ("settings | about", "open settings / about"),
+    /// الأمر (يُكتب بالإنجليزي دائمًا)، ووصفه بالإنجليزي والعربي.
+    static let commands: [(cmd: String, en: String, ar: String)] = [
+        ("help", "show this list", "عرض هذه القائمة"),
+        ("clear", "clear the screen", "مسح الشاشة"),
+        ("sysinfo", "system overview (alias: neofetch)", "نظرة عامة على النظام (أو neofetch)"),
+        ("cpu", "per-core CPU load", "حمل CPU لكل نواة"),
+        ("mem", "memory usage", "استهلاك RAM"),
+        ("disk", "storage usage", "استهلاك التخزين"),
+        ("battery", "battery and thermal state", "البطارية والحالة الحرارية"),
+        ("net", "network status and traffic", "حالة الشبكة وحركة البيانات"),
+        ("ip", "local and public IP addresses", "عناوين IP المحلية والعامة"),
+        ("ping <host> [n]", "HTTPS round-trip time (n requests)", "زمن الاستجابة عبر HTTPS (عدد n من الطلبات)"),
+        ("nslookup <host>", "resolve a hostname", "استعلام DNS عن اسم نطاق"),
+        ("curl <url>", "fetch a URL and print the start of it", "جلب رابط وعرض بدايته"),
+        ("open <url|file>", "open in the built-in browser / viewer", "فتح في المتصفح أو العارض الداخلي"),
+        ("search <words>", "web search in the built-in browser", "بحث في الويب داخل المتصفح"),
+        ("web | files | sys", "switch view", "التنقل بين الأقسام"),
+        ("ls [-la] [path]", "list files", "عرض الملفات"),
+        ("cd <path>", "change directory", "تغيير المجلد"),
+        ("pwd", "print working directory", "عرض المجلد الحالي"),
+        ("tree [path]", "directory tree", "شجرة المجلدات"),
+        ("cat <file>", "print a text file", "عرض ملف نصي"),
+        ("head/tail <file>", "first/last 10 lines", "أول أو آخر 10 أسطر"),
+        ("touch <file>", "create an empty file", "إنشاء ملف فارغ"),
+        ("mkdir <dir>", "create a directory", "إنشاء مجلد"),
+        ("rm [-r] <path>", "delete a file or directory", "حذف ملف أو مجلد"),
+        ("mv <from> <to>", "move or rename", "نقل أو إعادة تسمية"),
+        ("cp <from> <to>", "copy", "نسخ"),
+        ("du [path]", "size of a file or directory", "حجم ملف أو مجلد"),
+        ("echo <text> [> file]", "print text, or write/append (>>) to a file", "طباعة نص، أو كتابته في ملف (> أو >>)"),
+        ("history", "command history", "سجل الأوامر"),
+        ("date | uptime | whoami | hostname | uname", "basics", "أوامر أساسية"),
+        ("theme [name]", "list or switch color theme", "عرض الثيمات أو تغييره"),
+        ("sound on|off", "toggle interface sounds", "تشغيل أصوات الواجهة أو إيقافها"),
+        ("settings | about", "open settings / about", "فتح الإعدادات أو حول التطبيق"),
     ]
 
     private init() {}
@@ -71,9 +72,10 @@ final class TerminalEngine: ObservableObject {
 
     func boot() {
         guard lines.isEmpty else { return }
-        print("NEXUS TERM — sci-fi system monitor", .accent)
-        print("Built-in command shell. iOS does not allow a real system shell inside apps.", .system)
-        print("Type `help` for the command list.", .system)
+        print(tr("NEXUS TERM — sci-fi system monitor", "NEXUS TERM — مراقب نظام بأسلوب الخيال العلمي"), .accent)
+        print(tr("Built-in command shell. iOS does not allow a real system shell inside apps.",
+                 "طرفية بأوامر مدمجة. نظام iOS لا يسمح للتطبيقات بتشغيل طرفية نظام حقيقية."), .system)
+        print(tr("Type `help` for the command list.", "اكتب help لعرض قائمة الأوامر."), .system)
         print("")
     }
 
@@ -177,7 +179,7 @@ final class TerminalEngine: ObservableObject {
         guard !trimmed.isEmpty else { return }
         if history.last != trimmed { history.append(trimmed) }
         if history.count > 200 { history.removeFirst() }
-        guard !busy else { err("busy: press ^C to interrupt"); return }
+        guard !busy else { err(tr("busy: press ^C to interrupt", "أمر قيد التنفيذ: اضغط ^C لإيقافه")); return }
         run(trimmed)
     }
 
@@ -221,8 +223,8 @@ final class TerminalEngine: ObservableObject {
             let text: String
             switch cmd {
             case "echo": text = args.joined(separator: " ") + "\n"
-            case "date": text = Date().formatted(date: .complete, time: .standard) + "\n"
-            default: err("redirect is supported for echo and date only"); return
+            case "date": text = dateText() + "\n"
+            default: err(tr("redirect is supported for echo and date only", "إعادة التوجيه متاحة لأمري echo وdate فقط")); return
             }
             do {
                 let url = try fs.resolve(redirect.path, from: cwd)
@@ -246,10 +248,10 @@ final class TerminalEngine: ObservableObject {
         case "curl", "wget": runAsync { await self.curl(args) }
         case "open": openTarget(args)
         case "search", "google", "ddg":
-            guard !args.isEmpty else { err("usage: search <words>"); return }
+            guard !args.isEmpty else { err(tr("usage: search <words>", "الاستخدام: search <كلمات>")); return }
             if let u = BrowserStore.urlFromInput(args.joined(separator: " ")) {
                 Router.shared.openURL(u)
-                print("searching: \(args.joined(separator: " "))", .system)
+                print(tr("searching: ", "جارٍ البحث: ") + args.joined(separator: " "), .system)
             }
         case "web", "browser": BrowserStore.shared.ensureTab(); Router.shared.tab = .web
         case "files", "explorer": Router.shared.openFiles(at: cwd)
@@ -270,9 +272,9 @@ final class TerminalEngine: ObservableObject {
         case "echo": print(args.joined(separator: " "))
         case "history":
             for (i, h) in history.enumerated() { print(String(format: "%4d  ", i + 1) + h) }
-        case "date": print(Date().formatted(date: .complete, time: .standard))
-        case "uptime": print("up \(formatDuration(ProcessInfo.processInfo.systemUptime))")
-        case "whoami": print("root (sandboxed)")
+        case "date": print(dateText())
+        case "uptime": print(tr("up ", "يعمل منذ ") + formatDuration(ProcessInfo.processInfo.systemUptime))
+        case "whoami": print(tr("root (sandboxed)", "root (داخل حاوية التطبيق)"))
         case "hostname": print(DeviceInfo.hostName)
         case "uname": print(args.contains("-a") ? "\(DeviceInfo.kernel) \(DeviceInfo.identifier) arm64" : "Darwin")
         case "theme": theme(args)
@@ -280,9 +282,9 @@ final class TerminalEngine: ObservableObject {
         case "settings", "config": Router.shared.showSettings = true
         case "about", "version": about()
         case "exit", "logout": clear(); boot()
-        case "sudo": err("sudo: permission denied. iOS apps run in a sandbox."); SoundFX.shared.play(.denied, volume: 0.6)
+        case "sudo": err(tr("sudo: permission denied. iOS apps run in a sandbox.", "sudo: الصلاحية مرفوضة. تطبيقات iOS تعمل داخل حاوية معزولة.")); SoundFX.shared.play(.denied, volume: 0.6)
         default:
-            err("\(cmd): command not found. Type `help`.")
+            err(tr("\(cmd): command not found. Type `help`.", "\(cmd): الأمر غير موجود. اكتب help."))
             SoundFX.shared.play(.error, volume: 0.4)
         }
     }
@@ -299,12 +301,13 @@ final class TerminalEngine: ObservableObject {
     // MARK: - الأوامر
 
     private func help() {
-        print("BUILT-IN COMMANDS", .accent)
-        let width = (Self.commands.map { $0.0.count }.max() ?? 10) + 2
-        for (c, d) in Self.commands {
-            print(c.padding(toLength: width, withPad: " ", startingAt: 0) + d)
+        let ar = AppSettings.shared.arabic
+        print(tr("BUILT-IN COMMANDS", "الأوامر المدمجة"), .accent)
+        let width = (Self.commands.map { $0.cmd.count }.max() ?? 10) + 2
+        for c in Self.commands {
+            print(c.cmd.padding(toLength: width, withPad: " ", startingAt: 0) + (ar ? c.ar : c.en))
         }
-        print("Keys: TAB completes, ↑/↓ history, ^C interrupts.", .system)
+        print(tr("Keys: TAB completes, ↑/↓ history, ^C interrupts.", "المفاتيح: TAB للإكمال، ↑/↓ للسجل، ^C للإيقاف."), .system)
     }
 
     private func sysinfo() {
@@ -320,23 +323,31 @@ final class TerminalEngine: ObservableObject {
         let info = [
             "root@\(DeviceInfo.hostName)",
             "--------------",
-            "Device:  \(DeviceInfo.modelName) (\(DeviceInfo.identifier))",
-            "OS:      \(DeviceInfo.systemVersion) (\(DeviceInfo.osBuild))",
-            "Kernel:  \(DeviceInfo.kernel)",
-            "Uptime:  \(formatDuration(m.uptime))",
-            "CPU:     \(DeviceInfo.coreCount) cores @ \(Int(m.cpuTotal * 100))%",
-            "Memory:  \(formatBytes(m.memUsed)) / \(formatBytes(m.memTotal))",
-            "Disk:    \(formatBytes(m.diskTotal - m.diskFree)) / \(formatBytes(m.diskTotal))",
-            "Battery: \(m.batteryText) \(m.batteryStateText)",
-            "Network: \(m.connection)",
-            "Screen:  \(DeviceInfo.screen)",
-            "Theme:   \(AppSettings.shared.theme.name)",
+            kv(tr("Device", "الجهاز"), "\(DeviceInfo.modelName) (\(DeviceInfo.identifier))"),
+            kv(tr("OS", "النظام"), "\(DeviceInfo.systemVersion) (\(DeviceInfo.osBuild))"),
+            kv(tr("Kernel", "Kernel"), DeviceInfo.kernel),
+            kv(tr("Uptime", "التشغيل"), formatDuration(m.uptime)),
+            kv("CPU", "\(DeviceInfo.coreCount) \(tr("cores", "أنوية")) @ \(Int(m.cpuTotal * 100))%"),
+            kv(tr("Memory", "RAM"), "\(formatBytes(m.memUsed)) / \(formatBytes(m.memTotal))"),
+            kv(tr("Disk", "التخزين"), "\(formatBytes(m.diskTotal - m.diskFree)) / \(formatBytes(m.diskTotal))"),
+            kv(tr("Battery", "البطارية"), "\(m.batteryText) \(m.batteryStateText)"),
+            kv(tr("Network", "الشبكة"), SystemMonitor.connectionLabel(m.connection)),
+            kv(tr("Screen", "الشاشة"), DeviceInfo.screen),
+            kv(tr("Theme", "الثيم"), AppSettings.shared.theme.name),
         ]
         for i in 0..<max(logo.count, info.count) {
             let l = i < logo.count ? logo[i] : ""
             let r = i < info.count ? info[i] : ""
             print(l.padding(toLength: 14, withPad: " ", startingAt: 0) + "  " + r, i == 0 ? .accent : .output)
         }
+    }
+
+    private func kv(_ k: String, _ v: String) -> String {
+        (k + ":").padding(toLength: 10, withPad: " ", startingAt: 0) + v
+    }
+
+    private func dateText() -> String {
+        Date().formatted(Date.FormatStyle(date: .complete, time: .standard).locale(Locale(identifier: AppSettings.shared.arabic ? "ar" : "en")))
     }
 
     private func bar(_ v: Double, width: Int = 20) -> String {
@@ -346,69 +357,69 @@ final class TerminalEngine: ObservableObject {
 
     private func cpu() {
         let m = SystemMonitor.shared
-        print("CPU  \(bar(m.cpuTotal)) \(String(format: "%5.1f%%", m.cpuTotal * 100))", .accent)
+        print("\("CPU ") \(bar(m.cpuTotal)) \(String(format: "%5.1f%%", m.cpuTotal * 100))", .accent)
         for (i, c) in m.cores.enumerated() {
             print(String(format: "#%-3d", i) + " \(bar(c.usage)) \(String(format: "%5.1f%%", c.usage * 100))")
         }
-        print("App threads: \(m.threads)", .system)
+        print(tr("App threads: ", "خيوط التطبيق: ") + "\(m.threads)", .system)
     }
 
     private func mem() {
         let m = SystemMonitor.shared
-        print("MEM  \(bar(m.memUsed / max(m.memTotal, 1))) \(formatBytes(m.memUsed)) / \(formatBytes(m.memTotal))", .accent)
-        print("active      \(formatBytes(m.memActive))")
-        print("wired       \(formatBytes(m.memWired))")
-        print("compressed  \(formatBytes(m.memCompressed))")
-        print("this app    \(formatBytes(m.appMemory))")
+        print("\("RAM ") \(bar(m.memUsed / max(m.memTotal, 1))) \(formatBytes(m.memUsed)) / \(formatBytes(m.memTotal))", .accent)
+        print(kv(tr("active", "نشطة"), formatBytes(m.memActive)))
+        print(kv(tr("wired", "مثبتة"), formatBytes(m.memWired)))
+        print(kv(tr("compressed", "مضغوطة"), formatBytes(m.memCompressed)))
+        print(kv(tr("this app", "التطبيق"), formatBytes(m.appMemory)))
     }
 
     private func disk() {
         let m = SystemMonitor.shared
         let used = m.diskTotal - m.diskFree
-        print("DISK \(bar(used / max(m.diskTotal, 1))) \(formatBytes(used)) / \(formatBytes(m.diskTotal))", .accent)
-        print("available   \(formatBytes(m.diskFree))")
-        print("sandbox     \(formatBytes(Double(fs.sizeOfItem(fs.root))))")
+        print("\(tr("DISK", "التخزين")) \(bar(used / max(m.diskTotal, 1))) \(formatBytes(used)) / \(formatBytes(m.diskTotal))", .accent)
+        print(kv(tr("available", "المتاح"), formatBytes(m.diskFree)))
+        print(kv(tr("sandbox", "الحاوية"), formatBytes(Double(fs.sizeOfItem(fs.root)))))
     }
 
     private func battery() {
         let m = SystemMonitor.shared
-        print("BATTERY \(bar(max(m.batteryLevel, 0))) \(m.batteryText)", .accent)
-        print("state       \(m.batteryStateText)")
-        print("low power   \(m.lowPower ? "ON" : "OFF")")
-        print("thermal     \(m.thermalText)")
+        print("\(tr("BATTERY", "البطارية")) \(bar(max(m.batteryLevel, 0))) \(m.batteryText)", .accent)
+        print(kv(tr("state", "الحالة"), m.batteryStateText))
+        print(kv(tr("low power", "التوفير"), m.lowPower ? tr("ON", "مفعّل") : tr("OFF", "متوقف")))
+        print(kv(tr("thermal", "الحرارة"), m.thermalText))
     }
 
     private func net() {
         let m = SystemMonitor.shared
-        print("NETWORK  \(m.online ? "ONLINE" : "OFFLINE")  \(m.connection)\(m.expensive ? " (metered)" : "")", .accent)
+        print("\(tr("NETWORK", "الشبكة"))  \(m.online ? tr("ONLINE", "متصل") : tr("OFFLINE", "غير متصل"))  \(SystemMonitor.connectionLabel(m.connection))\(m.expensive ? tr(" (metered)", " (محدودة)") : "")", .accent)
         for (name, ip) in m.localIPs { print(name.padding(toLength: 10, withPad: " ", startingAt: 0) + ip) }
-        print("rx \(formatBytes(m.rxRate))/s   tx \(formatBytes(m.txRate))/s")
-        print("session total  rx \(formatBytes(m.rxTotal))  tx \(formatBytes(m.txTotal))", .system)
+        print("\(tr("rx", "تنزيل")) \(formatBytes(m.rxRate))/s   \(tr("tx", "رفع")) \(formatBytes(m.txRate))/s")
+        print("\(tr("session total", "إجمالي الجلسة"))  \(tr("rx", "تنزيل")) \(formatBytes(m.rxTotal))  \(tr("tx", "رفع")) \(formatBytes(m.txTotal))", .system)
     }
 
     private func ip() async {
-        for (name, ip) in SystemMonitor.shared.localIPs { print("local  \(name.padding(toLength: 9, withPad: " ", startingAt: 0)) \(ip)") }
-        print("fetching public address…", .system)
+        for (name, ip) in SystemMonitor.shared.localIPs { print("\(tr("local ", "IP محلي "))  \(name.padding(toLength: 9, withPad: " ", startingAt: 0)) \(ip)") }
+        print(tr("fetching public address…", "جارٍ جلب IP العام…"), .system)
         if let p = await NetInfo.fetchPublicIP() {
-            print("public \(p)", .accent)
+            print(tr("public ", "IP العام ") + p, .accent)
         } else {
-            err("public address unavailable")
+            err(tr("public address unavailable", "تعذّر جلب IP العام"))
         }
     }
 
     private func ping(_ args: [String]) async {
-        guard let host = args.first(where: { !$0.hasPrefix("-") }) else { err("usage: ping <host> [count]"); return }
+        guard let host = args.first(where: { !$0.hasPrefix("-") }) else { err(tr("usage: ping <host> [count]", "الاستخدام: ping <عنوان> [عدد]")); return }
         let count = min(max(Int(args.dropFirst().first(where: { Int($0) != nil }) ?? "4") ?? 4, 1), 20)
-        print("PING \(host) over HTTPS (ICMP is not available to iOS apps)", .system)
+        print(tr("PING \(host) over HTTPS (ICMP is not available to iOS apps)", "PING \(host) عبر HTTPS (حزم ICMP غير متاحة لتطبيقات iOS)"), .system)
         var times: [Double] = []
         for i in 1...count {
             if Task.isCancelled { return }
             let r = await NetInfo.httpPing(host: host)
             if let ms = r.ms {
                 times.append(ms)
-                print("seq=\(i) status=\(r.status ?? 0) time=\(String(format: "%.1f", ms)) ms")
+                print(tr("seq=\(i) status=\(r.status ?? 0) time=\(String(format: "%.1f", ms)) ms", "طلب \(i): الحالة \(r.status ?? 0)، الزمن \(String(format: "%.1f", ms)) ms"))
             } else {
-                err("seq=\(i) failed: \(r.error ?? "unknown")")
+                err(tr("seq=\(i) failed: ", "طلب \(i) فشل: ") + (r.error ?? tr("unknown", "سبب غير معروف")))
             }
             if i < count { try? await Task.sleep(nanoseconds: 700_000_000) }
         }
@@ -416,25 +427,25 @@ final class TerminalEngine: ObservableObject {
         let loss = Int(Double(count - times.count) / Double(count) * 100)
         print("--- \(host) ---", .accent)
         if times.isEmpty {
-            print("\(count) sent, 0 received, 100% loss")
+            print(tr("\(count) sent, 0 received, 100% loss", "أُرسل \(count)، ووصل 0، والفقد 100%"))
         } else {
             let avg = times.reduce(0, +) / Double(times.count)
-            print("\(count) sent, \(times.count) received, \(loss)% loss")
-            print(String(format: "min/avg/max = %.1f/%.1f/%.1f ms", times.min() ?? 0, avg, times.max() ?? 0))
+            print(tr("\(count) sent, \(times.count) received, \(loss)% loss", "أُرسل \(count)، ووصل \(times.count)، والفقد \(loss)%"))
+            print(String(format: tr("min/avg/max = %.1f/%.1f/%.1f ms", "الأقل/المتوسط/الأعلى = %.1f/%.1f/%.1f ms"), times.min() ?? 0, avg, times.max() ?? 0))
         }
     }
 
     private func nslookup(_ args: [String]) async {
-        guard let host = args.first else { err("usage: nslookup <host>"); return }
+        guard let host = args.first else { err(tr("usage: nslookup <host>", "الاستخدام: nslookup <عنوان>")); return }
         let list = await NetInfo.resolve(host: host)
-        if list.isEmpty { err("\(host): could not resolve") }
+        if list.isEmpty { err(tr("\(host): could not resolve", "\(host): تعذّر حل اسم النطاق عبر DNS")) }
         for a in list { print("\(host)  →  \(a)") }
     }
 
     private func curl(_ args: [String]) async {
         guard let raw = args.first(where: { !$0.hasPrefix("-") }),
               let url = BrowserStore.urlFromInput(raw), url.scheme?.hasPrefix("http") == true else {
-            err("usage: curl <url>"); return
+            err(tr("usage: curl <url>", "الاستخدام: curl <رابط>")); return
         }
         do {
             var req = URLRequest(url: url)
@@ -445,14 +456,14 @@ final class TerminalEngine: ObservableObject {
             }
             let text = String(decoding: data.prefix(4096), as: UTF8.self)
             print(text)
-            if data.count > 4096 { print("… truncated (\(formatBytes(Double(data.count))) total)", .system) }
+            if data.count > 4096 { print(tr("… truncated (\(formatBytes(Double(data.count))) total)", "… النص مقطوع (الحجم الكامل \(formatBytes(Double(data.count))))"), .system) }
         } catch {
             err("curl: \(error.localizedDescription)")
         }
     }
 
     private func openTarget(_ args: [String]) {
-        guard let target = args.first else { err("usage: open <url|file>"); return }
+        guard let target = args.first else { err(tr("usage: open <url|file>", "الاستخدام: open <رابط|ملف>")); return }
         if let url = try? fs.resolve(target, from: cwd), fs.exists(url).exists {
             if fs.exists(url).isDir {
                 Router.shared.openFiles(at: url)
@@ -461,12 +472,12 @@ final class TerminalEngine: ObservableObject {
             } else {
                 Router.shared.preview(url)
             }
-            print("opening \(fs.displayPath(url))", .system)
+            print(tr("opening ", "جارٍ فتح ") + fs.displayPath(url), .system)
             return
         }
-        guard let u = BrowserStore.urlFromInput(args.joined(separator: " ")) else { err("open: invalid target"); return }
+        guard let u = BrowserStore.urlFromInput(args.joined(separator: " ")) else { err(tr("open: invalid target", "open: الهدف غير صالح")); return }
         Router.shared.openURL(u, newTab: true)
-        print("opening \(u.absoluteString)", .system)
+        print(tr("opening ", "جارٍ فتح ") + u.absoluteString, .system)
     }
 
     private func ls(_ args: [String]) {
@@ -524,12 +535,12 @@ final class TerminalEngine: ObservableObject {
                 }
             }
             try walk(dir, "", 0)
-            if count > 400 { print("… output limited", .system) }
+            if count > 400 { print(tr("… output limited", "… عُرض جزء من النتائج فقط"), .system) }
         } catch { err("tree: \(error.localizedDescription)") }
     }
 
     private func cat(_ args: [String]) {
-        guard !args.isEmpty else { err("usage: cat <file>"); return }
+        guard !args.isEmpty else { err(tr("usage: cat <file>", "الاستخدام: cat <ملف>")); return }
         for a in args {
             do {
                 let url = try fs.resolve(a, from: cwd)
@@ -539,7 +550,7 @@ final class TerminalEngine: ObservableObject {
     }
 
     private func headTail(_ cmd: String, _ args: [String]) {
-        guard let a = args.last else { err("usage: \(cmd) <file>"); return }
+        guard let a = args.last else { err(tr("usage: \(cmd) <file>", "الاستخدام: \(cmd) <ملف>")); return }
         do {
             let url = try fs.resolve(a, from: cwd)
             let lines = try fs.readText(url, limit: 1024 * 1024).components(separatedBy: "\n")
@@ -552,7 +563,7 @@ final class TerminalEngine: ObservableObject {
         let flags = args.filter { $0.hasPrefix("-") }.joined()
         let recursive = flags.contains("r") || flags.contains("R")
         let paths = args.filter { !$0.hasPrefix("-") }
-        guard !paths.isEmpty else { err("usage: rm [-r] <path>"); return }
+        guard !paths.isEmpty else { err(tr("usage: rm [-r] <path>", "الاستخدام: rm [-r] <مسار>")); return }
         for p in paths {
             do {
                 let url = try fs.resolve(p, from: cwd)
@@ -572,14 +583,14 @@ final class TerminalEngine: ObservableObject {
     }
 
     private func eachPath(_ args: [String], usage: String, _ action: (URL) throws -> Void) {
-        guard !args.isEmpty else { err("usage: \(usage)"); return }
+        guard !args.isEmpty else { err(tr("usage: ", "الاستخدام: ") + usage); return }
         for a in args {
             do { try action(try fs.resolve(a, from: cwd)) } catch { err("\(error.localizedDescription)") }
         }
     }
 
     private func twoPaths(_ args: [String], usage: String, _ action: (URL, URL) throws -> Void) {
-        guard args.count == 2 else { err("usage: \(usage)"); return }
+        guard args.count == 2 else { err(tr("usage: ", "الاستخدام: ") + usage); return }
         do {
             try action(try fs.resolve(args[0], from: cwd), try fs.resolve(args[1], from: cwd))
         } catch { err("\(error.localizedDescription)") }
@@ -587,27 +598,28 @@ final class TerminalEngine: ObservableObject {
 
     private func theme(_ args: [String]) {
         guard let name = args.first else {
-            print("themes: " + AppTheme.all.map { $0.id + ($0.id == AppSettings.shared.themeID ? "*" : "") }.joined(separator: "  "))
+            print(tr("themes: ", "الثيمات: ") + AppTheme.all.map { $0.id + ($0.id == AppSettings.shared.themeID ? "*" : "") }.joined(separator: "  "))
             return
         }
-        guard AppTheme.all.contains(where: { $0.id == name.lowercased() }) else { err("theme: unknown theme \(name)"); return }
+        guard AppTheme.all.contains(where: { $0.id == name.lowercased() }) else { err(tr("theme: unknown theme \(name)", "theme: لا يوجد ثيم باسم \(name)")); return }
         AppSettings.shared.themeID = name.lowercased()
         SoundFX.shared.play(.theme, volume: 0.6)
-        print("theme set to \(name.uppercased())", .accent)
+        print(tr("theme set to ", "تم تغيير الثيم إلى ") + AppSettings.shared.theme.name, .accent)
     }
 
     private func sound(_ args: [String]) {
         switch args.first?.lowercased() {
-        case "on": AppSettings.shared.sounds = true; print("sounds on")
-        case "off": AppSettings.shared.sounds = false; print("sounds off")
-        default: print("sounds are \(AppSettings.shared.sounds ? "on" : "off"). usage: sound on|off")
+        case "on": AppSettings.shared.sounds = true; print(tr("sounds on", "الأصوات مفعّلة"))
+        case "off": AppSettings.shared.sounds = false; print(tr("sounds off", "الأصوات متوقفة"))
+        default: print(tr("sounds are \(AppSettings.shared.sounds ? "on" : "off"). usage: sound on|off",
+                          "الأصوات \(AppSettings.shared.sounds ? "مفعّلة" : "متوقفة"). الاستخدام: sound on|off"))
         }
     }
 
     private func about() {
-        print("NEXUS TERM \(UpdateChecker.currentVersion) (Build \(UpdateChecker.currentBuild))", .accent)
-        print("Sci-fi system monitor inspired by eDEX-UI.")
-        print("Developer: github.com/za7ef")
-        print("License: GPL-3.0", .system)
+        print(tr("NEXUS TERM \(UpdateChecker.currentVersion) (Build \(UpdateChecker.currentBuild))", "NEXUS TERM \(UpdateChecker.currentVersion) (بناء \(UpdateChecker.currentBuild))"), .accent)
+        print(tr("Sci-fi system monitor inspired by eDEX-UI.", "مراقب نظام بأسلوب الخيال العلمي، مستوحى من eDEX-UI."))
+        print(tr("Developer: ", "المطوّر: ") + "github.com/za7ef")
+        print(tr("License: ", "الرخصة: ") + "GPL-3.0", .system)
     }
 }

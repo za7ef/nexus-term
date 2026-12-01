@@ -8,6 +8,7 @@ struct FilesView: View {
     @State private var error: String?
     @State private var prompt: NamePrompt?
     @State private var promptText = ""
+    @State private var promptFocused = false
     @State private var pendingDelete: FileItem?
     @State private var clipboard: URL?
 
@@ -24,9 +25,9 @@ struct FilesView: View {
         }
         var title: String {
             switch self {
-            case .newFolder: return "مجلد جديد"
-            case .newFile: return "ملف نصي جديد"
-            case .rename: return "إعادة التسمية"
+            case .newFolder: return tr("New folder", "مجلد جديد")
+            case .newFile: return tr("New text file", "ملف نصي جديد")
+            case .rename: return tr("Rename", "إعادة التسمية")
             }
         }
     }
@@ -42,12 +43,12 @@ struct FilesView: View {
                     .lineLimit(1).truncationMode(.head)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Menu {
-                    Button { promptText = ""; prompt = .newFolder } label: { Label("مجلد جديد", systemImage: "folder.badge.plus") }
-                    Button { promptText = "note.txt"; prompt = .newFile } label: { Label("ملف نصي جديد", systemImage: "doc.badge.plus") }
+                    Button { promptText = ""; prompt = .newFolder } label: { Label(tr("New folder", "مجلد جديد"), systemImage: "folder.badge.plus") }
+                    Button { promptText = "note.txt"; prompt = .newFile } label: { Label(tr("New text file", "ملف نصي جديد"), systemImage: "doc.badge.plus") }
                     if let clip = clipboard {
-                        Button { paste(clip) } label: { Label("لصق \(clip.lastPathComponent)", systemImage: "doc.on.clipboard") }
+                        Button { paste(clip) } label: { Label(tr("Paste ", "لصق ") + clip.lastPathComponent, systemImage: "doc.on.clipboard") }
                     }
-                    Button { reload() } label: { Label("تحديث", systemImage: "arrow.clockwise") }
+                    Button { reload() } label: { Label(tr("Refresh", "تحديث"), systemImage: "arrow.clockwise") }
                 } label: { Image(systemName: "plus") }
                     .buttonStyle(HUDButtonStyle())
             }
@@ -58,7 +59,7 @@ struct FilesView: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     if items.isEmpty {
-                        Text("EMPTY DIRECTORY").font(Mono.font(11)).foregroundStyle(t.dim).padding(.top, 30)
+                        Text(tr("EMPTY DIRECTORY", "المجلد فارغ")).font(Mono.font(11)).foregroundStyle(t.dim).padding(.top, 30)
                     }
                     ForEach(items) { item in
                         row(item)
@@ -66,26 +67,48 @@ struct FilesView: View {
                 }
             }
             HStack {
-                Text("\(items.count) ITEMS").font(Mono.font(9))
+                Text("\(items.count) \(tr("ITEMS", "عنصر"))").font(Mono.font(9))
                 Spacer()
-                Text("SANDBOX: PRIVATE").font(Mono.font(9))
+                Text(tr("SANDBOX: PRIVATE", "الحاوية: خاصة")).font(Mono.font(9))
             }
             .foregroundStyle(t.dim)
         }
         .onAppear(perform: reload)
         .onChange(of: router.filesPath) { _, _ in reload() }
-        .alert(prompt?.title ?? "", isPresented: Binding(get: { prompt != nil }, set: { if !$0 { prompt = nil } })) {
-            TextField("الاسم", text: $promptText)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("إلغاء", role: .cancel) { prompt = nil }
-            Button("حفظ") { commitPrompt() }
-        }
-        .confirmationDialog("حذف \(pendingDelete?.name ?? "")؟", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
-            Button("حذف", role: .destructive) {
-                if let f = pendingDelete { perform { try fs.delete(f.url) } }
-                pendingDelete = nil
+        .overlay {
+            if let p = prompt {
+                HUDDialog(title: p.title) {
+                    AppTextField(text: $promptText, placeholder: tr("Name", "الاسم"), fontSize: 13, returnKey: .done,
+                                 focused: $promptFocused) { commitPrompt() }
+                        .frame(height: 22)
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .background(t.faint)
+                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(t.accent, lineWidth: 1))
+                    HStack(spacing: 10) {
+                        Button { prompt = nil } label: { Text(tr("Cancel", "إلغاء")).frame(maxWidth: .infinity) }
+                            .buttonStyle(HUDButtonStyle())
+                        Button { commitPrompt() } label: { Text(tr("Save", "حفظ")).frame(maxWidth: .infinity) }
+                            .buttonStyle(HUDButtonStyle(active: true))
+                    }
+                }
+                .onAppear { promptFocused = true }
+            } else if let f = pendingDelete {
+                HUDDialog(title: tr("Delete \(f.name)?", "حذف \(f.name)؟")) {
+                    Text(tr("This cannot be undone.", "لا يمكن استرجاع الملف بعد حذفه.")).font(Mono.font(11)).foregroundStyle(t.accent.opacity(0.7))
+                    HStack(spacing: 10) {
+                        Button { pendingDelete = nil } label: { Text(tr("Cancel", "إلغاء")).frame(maxWidth: .infinity) }
+                            .buttonStyle(HUDButtonStyle())
+                        Button {
+                            perform { try fs.delete(f.url) }
+                            pendingDelete = nil
+                        } label: { Text(tr("Delete", "حذف")).frame(maxWidth: .infinity) }
+                            .buttonStyle(HUDButtonStyle(active: true))
+                    }
+                }
             }
+        }
+        .animation(.easeOut(duration: 0.15), value: prompt == nil && pendingDelete == nil)
+    }
         }
     }
 
@@ -95,7 +118,7 @@ struct FilesView: View {
             Image(systemName: item.kind.icon).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(Mono.font(12)).lineLimit(1)
-                Text(item.isDirectory ? "DIR" : formatBytes(Double(item.size)))
+                Text(item.isDirectory ? tr("DIR", "مجلد") : formatBytes(Double(item.size)))
                     .font(Mono.font(9)).foregroundStyle(t.accent.opacity(0.55))
             }
             Spacer()
@@ -108,13 +131,13 @@ struct FilesView: View {
         .contentShape(Rectangle())
         .onTapGesture { open(item) }
         .contextMenu {
-            Button { open(item) } label: { Label("فتح", systemImage: "eye") }
+            Button { open(item) } label: { Label(tr("Open", "فتح"), systemImage: "eye") }
             if item.kind == .html {
-                Button { router.openURL(item.url, newTab: true) } label: { Label("فتح في المتصفح", systemImage: "globe") }
+                Button { router.openURL(item.url, newTab: true) } label: { Label(tr("Open in browser", "فتح في المتصفح"), systemImage: "globe") }
             }
-            Button { promptText = item.name; prompt = .rename(item) } label: { Label("إعادة التسمية", systemImage: "pencil") }
-            Button { clipboard = item.url; router.showToast("COPIED: \(item.name)") } label: { Label("نسخ", systemImage: "doc.on.doc") }
-            Button(role: .destructive) { pendingDelete = item } label: { Label("حذف", systemImage: "trash") }
+            Button { promptText = item.name; prompt = .rename(item) } label: { Label(tr("Rename", "إعادة التسمية"), systemImage: "pencil") }
+            Button { clipboard = item.url; router.showToast(tr("COPIED: ", "تم النسخ: ") + item.name) } label: { Label(tr("Copy", "نسخ"), systemImage: "doc.on.doc") }
+            Button(role: .destructive) { pendingDelete = item } label: { Label(tr("Delete", "حذف"), systemImage: "trash") }
         }
     }
 
@@ -140,7 +163,7 @@ struct FilesView: View {
             error = nil
         } catch {
             items = []
-            self.error = "ERR: \(error.localizedDescription)"
+            self.error = tr("ERR: ", "خطأ: ") + error.localizedDescription
             if !fs.isInside(router.filesPath) { router.filesPath = fs.root }
         }
     }
@@ -150,7 +173,7 @@ struct FilesView: View {
             try action()
             error = nil
         } catch {
-            self.error = "ERR: \(error.localizedDescription)"
+            self.error = tr("ERR: ", "خطأ: ") + error.localizedDescription
             SoundFX.shared.play(.error, volume: 0.5)
         }
         reload()
@@ -164,7 +187,7 @@ struct FilesView: View {
         let name = promptText.trimmingCharacters(in: .whitespaces)
         guard let p = prompt else { return }
         prompt = nil
-        guard fs.validName(name) else { error = "ERR: invalid name"; return }
+        guard fs.validName(name) else { error = tr("ERR: invalid name", "خطأ: اسم غير صالح"); return }
         switch p {
         case .newFolder:
             perform { _ = try fs.makeDirectory(router.filesPath.appendingPathComponent(name)) }
@@ -173,5 +196,25 @@ struct FilesView: View {
         case .rename(let item):
             perform { _ = try fs.rename(item.url, to: name) }
         }
+    }
+}
+
+/// نافذة صغيرة بنمط الواجهة بدل التنبيهات الرمادية في iOS.
+struct HUDDialog<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: () -> Content
+    @EnvironmentObject private var settings: AppSettings
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.6).ignoresSafeArea()
+            Panel(title: title) {
+                VStack(alignment: .leading, spacing: 12) { content() }.padding(.top, 4)
+            }
+            .frame(maxWidth: 340)
+            .background(settings.theme.background)
+            .padding(24)
+        }
+        .transition(.opacity)
     }
 }

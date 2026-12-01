@@ -12,28 +12,28 @@ struct BootView: View {
     private static func bootLines() -> [String] {
         let id = DeviceInfo.identifier
         var l: [String] = [
-            "NEXUS BIOS v\(UpdateChecker.currentVersion) — POST",
-            "CPU0: \(id) arm64, \(DeviceInfo.coreCount) cores",
-            "Memory: \(formatBytes(DeviceInfo.memory)) OK",
-            "Kernel: \(DeviceInfo.kernel)",
-            "Loading sandbox root .................. OK",
-            "Mounting /Documents ................... OK",
-            "Mounting /Downloads ................... OK",
+            tr("NEXUS BIOS v\(UpdateChecker.currentVersion) — POST", "نظام NEXUS الأساسي v\(UpdateChecker.currentVersion) — فحص التشغيل"),
+            tr("CPU0: \(id) arm64, \(DeviceInfo.coreCount) cores", "CPU0: \(id) arm64، \(DeviceInfo.coreCount) أنوية"),
+            tr("Memory: \(formatBytes(DeviceInfo.memory)) OK", "RAM: \(formatBytes(DeviceInfo.memory)) سليمة"),
+            "Kernel: " + DeviceInfo.kernel,
+            tr("Loading sandbox root .................. OK", "تحميل جذر الحاوية .................. تم"),
+            tr("Mounting /Documents ................... OK", "تركيب /Documents ................... تم"),
+            tr("Mounting /Downloads ................... OK", "تركيب /Downloads ................... تم"),
         ]
         let modules = ["netstat", "path_monitor", "vm_stats", "host_cpu_load", "battery_bus", "thermal_zone",
                        "webkit_engine", "file_daemon", "audio_fx", "geo_grid", "keyboard_hid", "tty0", "tty1", "crt_shader"]
         for (i, m) in modules.enumerated() {
-            l.append(String(format: "[%8.6f] init: module %@ loaded", Double(i) * 0.0137 + 0.0021, m))
+            l.append(String(format: tr("[%8.6f] init: module %@ loaded", "[%8.6f] تهيئة: تم تحميل الوحدة %@"), Double(i) * 0.0137 + 0.0021, m))
         }
         for i in 0..<14 {
             let addr = String(format: "0x%08lX", 0x1A2B_0000 &+ i &* 0x3F00)
-            l.append("mem: probe \(addr) .... \(i % 5 == 4 ? "remap" : "ok")")
+            l.append(tr("mem: probe \(addr) .... \(i % 5 == 4 ? "remap" : "ok")", "ذاكرة: فحص \(addr) .... \(i % 5 == 4 ? "إعادة تعيين" : "سليم")"))
         }
         l += [
-            "Starting display server ............... OK",
-            "Applying theme: \(AppSettings.shared.theme.name)",
-            "Spawning shell on tty0",
-            "All systems nominal.",
+            tr("Starting display server ............... OK", "تشغيل خادم العرض ............... تم"),
+            tr("Applying theme: ", "تطبيق الثيم: ") + AppSettings.shared.theme.name,
+            tr("Spawning shell on tty0", "تشغيل الطرفية على tty0"),
+            tr("All systems nominal.", "كل الأنظمة تعمل بشكل طبيعي."),
         ]
         return l
     }
@@ -72,7 +72,7 @@ struct BootView: View {
                             .shadow(color: t.accent, radius: 12)
                     }
                     Rectangle().fill(t.accent).frame(width: 220, height: 1).shadow(color: t.accent, radius: 4)
-                    Text("ACCESS GRANTED").font(Mono.font(12)).tracking(4).foregroundStyle(t.accent.opacity(0.8))
+                    Text(tr("ACCESS GRANTED", "تم منح الوصول")).font(Mono.font(12)).tracking(4).foregroundStyle(t.accent.opacity(0.8))
                 }
                 .transition(.opacity.combined(with: .scale(scale: 1.08)))
             }

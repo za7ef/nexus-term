@@ -35,11 +35,11 @@ struct MapPanel: View {
     var body: some View {
         let t = settings.theme
         let trailing: String = {
-            if !settings.showMapLocation { return "LOCATION OFF" }
+            if !settings.showMapLocation { return tr("LOCATION OFF", "الموقع متوقف") }
             if let i = geo.info { return "\(i.city.uppercased()), \(i.country.uppercased())" }
-            return geo.loading ? "LOCATING…" : (mon.online ? "UNKNOWN" : "OFFLINE")
+            return geo.loading ? tr("LOCATING…", "جارٍ التحديد…") : (mon.online ? tr("UNKNOWN", "غير معروف") : tr("OFFLINE", "غير متصل"))
         }()
-        Panel(title: "WORLD VIEW", trailing: trailing) {
+        Panel(title: tr("WORLD VIEW", "خريطة العالم"), trailing: trailing) {
             TimelineView(.animation(minimumInterval: 1.0 / 20)) { timeline in
                 Canvas { ctx, size in
                     let cols = WorldMapData.columns, rows = WorldMapData.rows
@@ -77,7 +77,7 @@ struct MapPanel: View {
             }
             .aspectRatio(360.0 / (WorldMapData.maxLat - WorldMapData.minLat), contentMode: .fit)
             if let i = geo.info {
-                InfoRow(key: "COORD", value: String(format: "%.2f, %.2f", i.latitude, i.longitude))
+                InfoRow(key: tr("COORD", "الإحداثيات"), value: String(format: "%.2f, %.2f", i.latitude, i.longitude))
             }
         }
         .onAppear { geo.refresh() }

@@ -6,14 +6,44 @@ enum Policy {
 
     var title: String {
         switch self {
-        case .terms: return "سياسة الاستخدام"
-        case .privacy: return "سياسة الخصوصية"
+        case .terms: return tr("Terms of Use", "سياسة الاستخدام")
+        case .privacy: return tr("Privacy Policy", "سياسة الخصوصية")
         }
     }
 
-    var updated: String { "آخر تحديث: 2 ديسمبر 2026" }
+    var updated: String { tr("Last updated: December 2, 2026", "آخر تحديث: 2 ديسمبر 2026") }
 
-    var sections: [(String, String)] {
+    var sections: [(String, String)] { AppSettings.shared.arabic ? arabicSections : englishSections }
+
+    private var englishSections: [(String, String)] {
+        switch self {
+        case .terms:
+            return [
+                ("Definition", "Nexus Term is a free, open-source app that shows the device status in a sci-fi interface, with a built-in command terminal, an in-app browser, and a private file manager. The interface is inspired by eDEX-UI."),
+                ("About the terminal", "The terminal is not a real system shell, because iOS does not allow apps to run system commands. The available commands are built into the app and work only inside its sandbox. The ping command measures response time with an HTTPS request, since ICMP is not available to apps."),
+                ("Accuracy of readings", "CPU, RAM, storage, battery and network data are read from public iOS APIs and may differ from actual values or from other tools. The map location is approximate, based on the public IP, and may be far from the real location."),
+                ("Browser and downloads", "All links open inside the in-app browser and are never handed to another app. Links that request external apps (such as phone, mail, or stores) are blocked. Downloads are saved in the Downloads folder inside the app. The user is responsible for the sites visited and the files downloaded, and for respecting their owners' rights."),
+                ("File manager", "The file manager shows only the app's own files and cannot reach device files or other apps. Files deleted inside the app cannot be recovered."),
+                ("Acceptable use", "The app must not be used for any activity that violates applicable laws, including downloading pirated content or accessing systems without permission."),
+                ("Installation", "The app is installed outside the App Store with sideloading tools, and the signing validity depends on the tool used."),
+                ("License", "The app's code is licensed under GPL-3.0, including the sound effects taken from eDEX-UI under the same license. Anyone may copy, modify and redistribute the code under the license terms."),
+                ("Disclaimer", "The app is provided \"as is\" without any warranty. The developer is not liable for any damage from its use, including data loss or battery or cellular data usage."),
+                ("Changes", "This policy may be updated with new releases. Continuing to use the app after an update means accepting it."),
+            ]
+        case .privacy:
+            return [
+                ("Summary", "The app collects no personal data, and has no accounts, ads, trackers, or usage analytics."),
+                ("Data on the device", "Settings, app files and downloads are stored on the device only, inside the app sandbox, and are not sent anywhere. Deleting the app deletes all of it. The terminal history is not kept after the app closes."),
+                ("Device readings", "CPU, RAM, storage, battery and network data are read on the device only to display them, and are neither stored nor sent."),
+                ("Network connections", "The app connects to the internet only in these cases:\n• Checking for a newer release on GitHub.\n• Getting the public IP and its approximate location (city and coordinates) for the map, through ipwho.is, or ipapi.co as a fallback. This can be turned off in Settings with \"Show location on map\".\n• The ip command requests the public IP from ipify.\n• The ping, curl and nslookup commands connect only to addresses the user types.\nThese services have their own privacy policies, and the app sends them nothing about the user beyond what any network request carries automatically, such as the public IP."),
+                ("In-app browser", "Sites visited in the in-app browser handle data under their own policies. Cookies and site data are stored only inside the app, and open tab links are saved to restore them on next launch. The default search engine is DuckDuckGo."),
+                ("Permissions", "The app does not request location, photos, camera, microphone, or contacts permission."),
+                ("Changes", "This policy may be updated with new releases, and the last update date appears at the top of the page."),
+            ]
+        }
+    }
+
+    private var arabicSections: [(String, String)] {
         switch self {
         case .terms:
             return [
@@ -44,22 +74,24 @@ enum Policy {
 
 struct PolicyView: View {
     let policy: Policy
+    @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
+        let t = settings.theme
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(policy.updated).font(.footnote).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 14) {
+                Text(policy.updated).font(Mono.font(10)).foregroundStyle(t.accent.opacity(0.6))
                 ForEach(Array(policy.sections.enumerated()), id: \.offset) { item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(item.element.0).font(.headline)
-                        Text(item.element.1).font(.body)
+                    HUDSection(title: item.element.0) {
+                        Text(item.element.1).font(Mono.font(12)).foregroundStyle(t.accent.opacity(0.9))
+                            .lineSpacing(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
+            .padding(14)
         }
-        .navigationTitle(policy.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .hudScreen(policy.title)
     }
 }

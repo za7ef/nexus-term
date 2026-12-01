@@ -1,44 +1,104 @@
-// الكيبورد الظاهر على الشاشة بنمط eDEX-UI: مفاتيح بإطار متوهج تومض عند الضغط، مع Shift وCaps وTab والسجل.
+// كيبورد التطبيق بنمط eDEX-UI: مفاتيح بإطار متوهج تومض عند الضغط، بلغتين (إنجليزي وعربي).
+// يعمل في وضعين: وضع الطرفية (يرسل الأوامر إلى محرك الطرفية)، ووضع الحقول (يكتب في الحقل النشط،
+// ومنها حقول صفحات الويب داخل المتصفح).
 import SwiftUI
+import UIKit
+import WebKit
 
 struct KeySpec: Identifiable {
-    enum Action { case char(String, shifted: String), backspace, enter, tab, shift, caps, space, up, down, interrupt, clear }
+    enum Action { case char(String, shifted: String), backspace, enter, tab, shift, caps, space, up, down, left, right, interrupt, clear, language, dismiss }
     let id = UUID()
     let label: String
     let action: Action
     var weight: CGFloat = 1
 }
 
+/// حدث ضغطة مفتاح بعد تطبيق Shift وCaps.
+enum KeyEvent { case text(String), backspace, enter, tab, up, down, left, right, interrupt, clear, dismiss }
+
 struct KeyboardView: View {
-    @ObservedObject var engine: TerminalEngine
+    enum Mode { case terminal, field }
+    let mode: Mode
+    let onKey: (KeyEvent) -> Void
     @EnvironmentObject private var settings: AppSettings
+    @AppStorage("keyboardArabic") private var arabic = false
     @State private var shift = false
     @State private var caps = false
 
-    private static func row(_ s: String, _ shifted: String) -> [KeySpec] {
-        zip(s, shifted).map { KeySpec(label: String($0), action: .char(String($0), shifted: String($1))) }
+    init(engine: TerminalEngine) {
+        mode = .terminal
+        onKey = { [weak engine] e in
+            guard let engine else { return }
+            switch e {
+            case .text(let s): engine.type(s)
+            case .backspace: engine.backspace()
+            case .enter: engine.submit()
+            case .tab: engine.complete()
+            case .up: engine.historyUp()
+            case .down: engine.historyDown()
+            case .interrupt: engine.interrupt()
+            case .clear: engine.clear()
+            case .left, .right, .dismiss: break
+            }
+        }
     }
 
-    private static let rows: [[KeySpec]] = {
-        [
-            KeyboardView.row("`1234567890-", "~!@#$%^&*()_") + [KeySpec(label: "⌫", action: .backspace, weight: 1.6)],
-            [KeySpec(label: "TAB", action: .tab, weight: 1.5)] + KeyboardView.row("qwertyuiop/", "QWERTYUIOP?"),
-            [KeySpec(label: "CAPS", action: .caps, weight: 1.7)] + KeyboardView.row("asdfghjkl;", "ASDFGHJKL:") + [KeySpec(label: "↵", action: .enter, weight: 1.6)],
-            [KeySpec(label: "⇧", action: .shift, weight: 2)] + KeyboardView.row("zxcvbnm,.", "ZXCVBNM<>") + [KeySpec(label: "⇧", action: .shift, weight: 2)],
-            [KeySpec(label: "^C", action: .interrupt, weight: 1.4),
-             KeySpec(label: "CLR", action: .clear, weight: 1.4),
-             KeySpec(label: "\"", action: .char("\"", shifted: "'")),
-             KeySpec(label: "=", action: .char("=", shifted: "+")),
-             KeySpec(label: "", action: .space, weight: 5),
-             KeySpec(label: "|", action: .char("|", shifted: "\\")),
-             KeySpec(label: "↑", action: .up, weight: 1.2),
-             KeySpec(label: "↓", action: .down, weight: 1.2)],
-        ]
-    }()
+    init(mode: Mode, onKey: @escaping (KeyEvent) -> Void) {
+        self.mode = mode
+        self.onKey = onKey
+    }
+
+    private static func row(_ s: [String], _ shifted: [String]) -> [KeySpec] {
+        zip(s, shifted).map { KeySpec(label: $0, action: .char($0, shifted: $1)) }
+    }
+
+    private static func chars(_ s: String) -> [String] { s.map { String($0) } }
+
+    private static let digits = row(chars("`1234567890-"), chars("~!@#$%^&*()_")) + [KeySpec(label: "⌫", action: .backspace, weight: 1.6)]
+
+    private static let english: [[KeySpec]] = [
+        digits,
+        [KeySpec(label: "TAB", action: .tab, weight: 1.5)] + row(chars("qwertyuiop/"), chars("QWERTYUIOP?")),
+        [KeySpec(label: "CAPS", action: .caps, weight: 1.7)] + row(chars("asdfghjkl;'"), chars("ASDFGHJKL:\"")) + [KeySpec(label: "↵", action: .enter, weight: 1.6)],
+        [KeySpec(label: "⇧", action: .shift, weight: 2)] + row(chars("zxcvbnm,.="), chars("ZXCVBNM<>+")) + [KeySpec(label: "⇧", action: .shift, weight: 2)],
+    ]
+
+    // ترتيب كيبورد آبل العربي، وطبقة Shift فيها الحركات والهمزات وعلامات الترقيم.
+    private static let arabicRows: [[KeySpec]] = [
+        // الأرقام لاتينية لأن الأوامر والعناوين تُكتب بها
+        row(chars("ذ1234567890-"), chars("ّ!@#$%^&*)(_")) + [KeySpec(label: "⌫", action: .backspace, weight: 1.6)],
+        [KeySpec(label: "TAB", action: .tab, weight: 1.5)] + row(chars("ضصثقفغعهخحج"), ["َ", "ً", "ُ", "ٌ", "ِ", "ٍ", "ْ", "÷", "×", "؛", "/"]),
+        [KeySpec(label: "CAPS", action: .caps, weight: 1.7)] + row(chars("شسيبلاتنمكط"), chars("ـ[]أإآ'\":؟\"")) + [KeySpec(label: "↵", action: .enter, weight: 1.6)],
+        [KeySpec(label: "⇧", action: .shift, weight: 2)] + row(chars("ئءؤرىةوزظد"), chars("}{<>()«»,.")) + [KeySpec(label: "⇧", action: .shift, weight: 2)],
+    ]
+
+    private var bottomRow: [KeySpec] {
+        let lang = KeySpec(label: arabic ? "EN" : "ع", action: .language, weight: 1.3)
+        switch mode {
+        case .terminal:
+            return [KeySpec(label: "^C", action: .interrupt, weight: 1.3),
+                    KeySpec(label: "CLR", action: .clear, weight: 1.3),
+                    lang,
+                    KeySpec(label: "", action: .space, weight: 5),
+                    KeySpec(label: "|", action: .char("|", shifted: "\\")),
+                    KeySpec(label: "↑", action: .up, weight: 1.2),
+                    KeySpec(label: "↓", action: .down, weight: 1.2)]
+        case .field:
+            return [KeySpec(label: "⌄", action: .dismiss, weight: 1.3),
+                    lang,
+                    KeySpec(label: arabic ? "،" : ",", action: .char(arabic ? "،" : ",", shifted: arabic ? "؟" : "?")),
+                    KeySpec(label: "", action: .space, weight: 5),
+                    KeySpec(label: ".", action: .char(".", shifted: "@")),
+                    KeySpec(label: "←", action: .left, weight: 1.2),
+                    KeySpec(label: "→", action: .right, weight: 1.2)]
+        }
+    }
+
+    private var rows: [[KeySpec]] { (arabic ? Self.arabicRows : Self.english) + [bottomRow] }
 
     var body: some View {
         VStack(spacing: 4) {
-            ForEach(Array(Self.rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 GeometryReader { geo in
                     let total = row.reduce(0) { $0 + $1.weight }
                     let spacing: CGFloat = 4
@@ -53,15 +113,24 @@ struct KeyboardView: View {
                 .frame(height: 34)
             }
         }
+        // ترتيب المفاتيح ثابت من اليسار لليمين مثل كيبورد الجهاز، حتى لو كانت لغة الواجهة عربية
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func display(_ key: KeySpec) -> String {
         if case .char(let c, let s) = key.action {
-            let upper = shift != caps
-            if c.first?.isLetter == true { return upper ? s : c }
-            return shift ? s : c
+            if c.first?.isASCII == true && c.first?.isLetter == true { return (shift != caps) ? s : c }
+            return (shift || (caps && arabic)) ? s : c
         }
-        return key.label
+        // أسماء المفاتيح الخاصة بلغة الواجهة
+        switch key.action {
+        case .tab: return tr("TAB", "جدولة")
+        case .caps: return tr("CAPS", "تثبيت")
+        case .clear: return tr("CLR", "مسح")
+        case .space: return settings.arabic ? "مسافة" : ""
+        case .interrupt: return tr("^C", "إيقاف")
+        default: return key.label
+        }
     }
 
     private func isHighlighted(_ key: KeySpec) -> Bool {
@@ -77,18 +146,25 @@ struct KeyboardView: View {
         SoundFX.shared.tap()
         switch key.action {
         case .char:
-            engine.type(display(key))
+            onKey(.text(display(key)))
             shift = false
-        case .backspace: engine.backspace()
-        case .enter: engine.submit()
-        case .tab: engine.complete()
+        case .backspace: onKey(.backspace)
+        case .enter: onKey(.enter)
+        case .tab: onKey(.tab)
         case .shift: shift.toggle()
         case .caps: caps.toggle()
-        case .space: engine.type(" ")
-        case .up: engine.historyUp()
-        case .down: engine.historyDown()
-        case .interrupt: engine.interrupt()
-        case .clear: engine.clear()
+        case .space: onKey(.text(" "))
+        case .up: onKey(.up)
+        case .down: onKey(.down)
+        case .left: onKey(.left)
+        case .right: onKey(.right)
+        case .interrupt: onKey(.interrupt)
+        case .clear: onKey(.clear)
+        case .dismiss: onKey(.dismiss)
+        case .language:
+            arabic.toggle()
+            shift = false
+            caps = false
         }
     }
 }
@@ -124,5 +200,213 @@ private struct KeyButton: View {
                         withAnimation(.easeOut(duration: 0.18)) { pressed = false }
                     }
             )
+    }
+}
+
+// MARK: - كيبورد التطبيق لكل الحقول
+
+extension UIResponder {
+    private static weak var captured: UIResponder?
+
+    /// المستجيب النشط حاليًا (الحقل الذي فيه المؤشر)، ويشمل حقول صفحات الويب.
+    static var current: UIResponder? {
+        captured = nil
+        UIApplication.shared.sendAction(#selector(nexusCaptureResponder), to: nil, from: nil, for: nil)
+        return captured
+    }
+
+    @objc private func nexusCaptureResponder() { UIResponder.captured = self }
+}
+
+/// الكيبورد الذي يُركَّب مكان كيبورد الجهاز في أي حقل نصي.
+final class AppKeyboardInputView: UIInputView {
+    static let shared = AppKeyboardInputView()
+    static let height: CGFloat = 5 * 34 + 4 * 4 + 16
+
+    private let host: UIHostingController<AnyView>
+
+    private init() {
+        let settings = AppSettings.shared
+        host = UIHostingController(rootView: AnyView(
+            KeyboardView(mode: .field, onKey: AppKeyboardInputView.send)
+                .padding(.horizontal, 4).padding(.vertical, 8)
+                .environmentObject(settings)
+        ))
+        super.init(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: Self.height), inputViewStyle: .keyboard)
+        allowsSelfSizing = false
+        autoresizingMask = [.flexibleWidth]
+        backgroundColor = UIColor(settings.theme.background)
+        host.view.backgroundColor = .clear
+        host.view.frame = bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(host.view)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: Self.height) }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        backgroundColor = UIColor(AppSettings.shared.theme.background)
+    }
+
+    /// كيبورد الحقول، أو nil عند اختيار كيبورد الجهاز من الإعدادات.
+    static var active: UIView? { AppSettings.shared.systemKeyboard ? nil : shared }
+
+    private static func send(_ event: KeyEvent) {
+        guard let responder = UIResponder.current else { return }
+        let input = responder as? UIKeyInput
+        switch event {
+        case .text(let s): input?.insertText(s)
+        case .backspace: input?.deleteBackward()
+        case .enter: input?.insertText("\n")
+        case .tab: input?.insertText("\t")
+        case .left, .right:
+            guard let ti = responder as? UITextInput, let sel = ti.selectedTextRange else { return }
+            let from = event == .left ? sel.start : sel.end
+            if let p = ti.position(from: from, offset: event == .left ? -1 : 1) {
+                ti.selectedTextRange = ti.textRange(from: p, to: p)
+            }
+        case .dismiss: responder.resignFirstResponder()
+        case .up, .down, .interrupt, .clear: break
+        }
+    }
+}
+
+extension KeyEvent: Equatable {}
+
+// MARK: - تركيب الكيبورد في صفحات الويب
+
+enum WebKeyboard {
+    /// يستبدل كيبورد الجهاز وشريط «Done» فوقه في حقول صفحات الويب بكيبورد التطبيق.
+    /// الطريقة: صنف فرعي وقت التشغيل لعرض المحتوى الداخلي في WKWebView (WKContentView)
+    /// يعيد كتابة inputView وinputAccessoryView. الكتابة تصل للصفحة عبر insertText وdeleteBackward.
+    static func install(in webView: WKWebView) {
+        guard let content = webView.scrollView.subviews.first(where: { NSStringFromClass(type(of: $0)).hasPrefix("WKContent") }) else { return }
+        let original: AnyClass = type(of: content)
+        let originalName = NSStringFromClass(original)
+        if originalName.hasSuffix("_NexusKeyboard") { return }
+        let subName = originalName + "_NexusKeyboard"
+
+        var sub: AnyClass? = NSClassFromString(subName)
+        if sub == nil, let created = objc_allocateClassPair(original, subName, 0) {
+            let inputSel = #selector(getter: UIResponder.inputView)
+            let accessorySel = #selector(getter: UIResponder.inputAccessoryView)
+            typealias Getter = @convention(c) (AnyObject, Selector) -> UIView?
+            let superInput = class_getMethodImplementation(original, inputSel)
+            let superAccessory = class_getMethodImplementation(original, accessorySel)
+
+            let inputBlock: @convention(block) (AnyObject) -> UIView? = { obj in
+                if let v = AppKeyboardInputView.active { return v }
+                guard let imp = superInput else { return nil }
+                return unsafeBitCast(imp, to: Getter.self)(obj, inputSel)
+            }
+            let accessoryBlock: @convention(block) (AnyObject) -> UIView? = { obj in
+                if AppKeyboardInputView.active != nil { return nil }
+                guard let imp = superAccessory else { return nil }
+                return unsafeBitCast(imp, to: Getter.self)(obj, accessorySel)
+            }
+            class_addMethod(created, inputSel, imp_implementationWithBlock(inputBlock), "@@:")
+            class_addMethod(created, accessorySel, imp_implementationWithBlock(accessoryBlock), "@@:")
+            objc_registerClassPair(created)
+            sub = created
+        }
+        if let sub { object_setClass(content, sub) }
+    }
+}
+
+// MARK: - حقل نصي بكيبورد التطبيق
+
+final class AppUITextField: UITextField {
+    override var inputView: UIView? {
+        get { AppKeyboardInputView.active ?? super.inputView }
+        set { super.inputView = newValue }
+    }
+
+    override var inputAccessoryView: UIView? {
+        get { AppKeyboardInputView.active == nil ? super.inputAccessoryView : nil }
+        set { super.inputAccessoryView = newValue }
+    }
+
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        builder.remove(menu: .share)
+        builder.remove(menu: .lookup)
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if SandboxMenu.blocked(action) { return false }
+        return super.canPerformAction(action, withSender: sender)
+    }
+}
+
+/// بديل TextField يستخدم كيبورد التطبيق (أو كيبورد الجهاز إذا اختير في الإعدادات).
+struct AppTextField: UIViewRepresentable {
+    @Binding var text: String
+    var placeholder: String = ""
+    var fontSize: CGFloat = 12
+    var keyboardType: UIKeyboardType = .default
+    var returnKey: UIReturnKeyType = .default
+    var focused: Binding<Bool>? = nil
+    var onSubmit: () -> Void = {}
+
+    @EnvironmentObject private var settings: AppSettings
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> AppUITextField {
+        let f = AppUITextField()
+        f.delegate = context.coordinator
+        f.font = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        f.autocorrectionType = .no
+        f.autocapitalizationType = .none
+        f.spellCheckingType = .no
+        f.smartQuotesType = .no
+        f.keyboardAppearance = .dark
+        f.keyboardType = keyboardType
+        f.returnKeyType = returnKey
+        f.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        f.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        return f
+    }
+
+    func updateUIView(_ f: AppUITextField, context: Context) {
+        context.coordinator.parent = self
+        if f.text != text { f.text = text }
+        let t = settings.theme
+        f.textColor = UIColor(t.accent)
+        f.tintColor = UIColor(t.accent)
+        f.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: UIColor(t.dim)])
+        if let focused {
+            let want = focused.wrappedValue
+            if want && !f.isFirstResponder {
+                DispatchQueue.main.async { f.becomeFirstResponder() }
+            } else if !want && f.isFirstResponder {
+                DispatchQueue.main.async { f.resignFirstResponder() }
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: AppTextField
+        init(_ parent: AppTextField) { self.parent = parent }
+
+        @objc func changed(_ f: UITextField) { parent.text = f.text ?? "" }
+
+        func textFieldDidBeginEditing(_ f: UITextField) {
+            if let b = parent.focused, !b.wrappedValue { DispatchQueue.main.async { b.wrappedValue = true } }
+        }
+
+        func textFieldDidEndEditing(_ f: UITextField) {
+            if let b = parent.focused, b.wrappedValue { DispatchQueue.main.async { b.wrappedValue = false } }
+        }
+
+        func textFieldShouldReturn(_ f: UITextField) -> Bool {
+            parent.text = f.text ?? ""
+            parent.onSubmit()
+            return false
+        }
     }
 }

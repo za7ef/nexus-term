@@ -13,19 +13,22 @@ struct TerminalView: View {
     var body: some View {
         let t = settings.theme
         VStack(spacing: 6) {
-            Panel(title: "TERMINAL", trailing: engine.busy ? "RUNNING…" : "MAIN SHELL") {
+            Panel(title: tr("TERMINAL", "الطرفية"), trailing: engine.busy ? tr("RUNNING…", "قيد التنفيذ…") : tr("MAIN SHELL", "الجلسة الرئيسية")) {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 1) {
                             ForEach(engine.lines) { line in
+                                // السطر العربي يُحاذى لليمين، والباقي لليسار مثل الطرفيات المعتادة
+                                let rtl = startsRTL(line.text)
                                 Text(line.text.isEmpty ? " " : line.text)
                                     .font(Mono.font(11, line.kind == .accent ? .bold : .regular))
                                     .foregroundStyle(color(for: line.kind))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .multilineTextAlignment(rtl ? .trailing : .leading)
+                                    .frame(maxWidth: .infinity, alignment: rtl ? .trailing : .leading)
                                     .transition(.opacity)
                                     .contextMenu {
-                                        Button { UIPasteboard.general.string = line.text } label: { Label("نسخ السطر", systemImage: "doc.on.doc") }
-                                        Button { UIPasteboard.general.string = engine.lines.map(\.text).joined(separator: "\n") } label: { Label("نسخ كل السجل", systemImage: "doc.on.doc.fill") }
+                                        Button { UIPasteboard.general.string = line.text } label: { Label(tr("Copy line", "نسخ السطر"), systemImage: "doc.on.doc") }
+                                        Button { UIPasteboard.general.string = engine.lines.map(\.text).joined(separator: "\n") } label: { Label(tr("Copy all output", "نسخ كل السجل"), systemImage: "doc.on.doc.fill") }
                                     }
                             }
                             promptLine.id("prompt")
@@ -41,6 +44,8 @@ struct TerminalView: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { if settings.systemKeyboard { fieldFocused = true } }
+                // الطرفية من اليسار لليمين دائمًا (الأوامر والمسارات إنجليزية)، والأسطر العربية تُحاذى لليمين
+                .environment(\.layoutDirection, .leftToRight)
             }
 
             if settings.systemKeyboard {

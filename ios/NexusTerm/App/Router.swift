@@ -5,6 +5,15 @@ enum MainTab: String, CaseIterable, Identifiable {
     case term = "TERM", sys = "SYS", files = "FILES", web = "WEB"
     var id: String { rawValue }
 
+    var title: String {
+        switch self {
+        case .term: return tr("TERMINAL", "الطرفية")
+        case .sys: return tr("SYSTEM", "النظام")
+        case .files: return tr("FILES", "الملفات")
+        case .web: return tr("BROWSER", "المتصفح")
+        }
+    }
+
     var icon: String {
         switch self {
         case .term: return "terminal"
