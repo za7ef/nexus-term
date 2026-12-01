@@ -109,8 +109,6 @@ struct FilesView: View {
         }
         .animation(.easeOut(duration: 0.15), value: prompt == nil && pendingDelete == nil)
     }
-        }
-    }
 
     private func row(_ item: FileItem) -> some View {
         let t = settings.theme
