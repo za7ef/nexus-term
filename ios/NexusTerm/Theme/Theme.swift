@@ -83,6 +83,11 @@ final class AppSettings: ObservableObject {
 func tr(_ en: String, _ ar: String) -> String { AppSettings.shared.arabic ? ar : en }
 
 /// هل يبدأ النص بحرف عربي (لمحاذاة أسطر الطرفية من اليمين).
+/// تباعد الحروف للعناوين اللاتينية فقط؛ مع العربية يقطع اتصال الحروف فيُلغى.
+func hudTracking(_ s: String, _ value: CGFloat) -> CGFloat {
+    s.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) || (0x0750...0x077F).contains($0.value) || (0xFB50...0xFEFF).contains($0.value) } ? 0 : value
+}
+
 func startsRTL(_ s: String) -> Bool {
     // يُنظر لأول حرف غير المسافات فقط، حتى لا تنقلب أسطر مثل شعار sysinfo التي تبدأ برموز
     guard let u = s.unicodeScalars.first(where: { !CharacterSet.whitespaces.contains($0) }) else { return false }
@@ -107,7 +112,7 @@ struct Panel<Content: View>: View {
         let t = settings.theme
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text(title).font(Mono.font(10, .bold)).tracking(1.5)
+                Text(title).font(Mono.font(10, .bold)).tracking(hudTracking(title, 1.5))
                 Spacer(minLength: 4)
                 Text(trailing).font(Mono.font(9)).foregroundStyle(t.accent.opacity(0.6)).lineLimit(1)
             }

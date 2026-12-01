@@ -105,8 +105,7 @@ struct SettingsView: View {
                 .toggleStyle(HUDToggleStyle())
                 .padding(14)
             }
-            .hudScreen(tr("SETTINGS", "الإعدادات"))
-            .hudCloseButton { dismiss() }
+            .hudScreen(tr("SETTINGS", "الإعدادات"), .close(nil) { dismiss() })
         }
     }
 }

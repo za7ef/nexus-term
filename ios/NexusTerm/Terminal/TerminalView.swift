@@ -5,6 +5,7 @@ struct TerminalView: View {
     @ObservedObject var engine = TerminalEngine.shared
     @EnvironmentObject private var settings: AppSettings
     var showKeyboard = true
+    @ObservedObject private var focus = InputFocus.shared
     @FocusState private var fieldFocused: Bool
     @State private var cursorOn = true
 
@@ -43,7 +44,7 @@ struct TerminalView: View {
                     .onAppear { proxy.scrollTo("prompt", anchor: .bottom) }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { if settings.systemKeyboard { fieldFocused = true } }
+                .onTapGesture { if settings.systemKeyboard { fieldFocused = true } else if focus.fieldActive { focus.releaseField() } }
                 // الطرفية من اليسار لليمين دائمًا (الأوامر والمسارات إنجليزية)، والأسطر العربية تُحاذى لليمين
                 .environment(\.layoutDirection, .leftToRight)
             }
@@ -63,7 +64,7 @@ struct TerminalView: View {
                     .frame(width: 1, height: 1)
                     .opacity(0.01)
                     .onAppear { fieldFocused = true }
-            } else if showKeyboard {
+            } else if showKeyboard && !focus.fieldActive {
                 KeyboardView(engine: engine)
                     .padding(.horizontal, 2)
             }

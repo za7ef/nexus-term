@@ -113,6 +113,8 @@ struct AIChatOverlay: View {
         }
         .animation(.easeOut(duration: 0.18), value: chat.minimized)
         .animation(.easeOut(duration: 0.18), value: chat.visible)
+        // طبقة النوافذ بإحداثيات LTR ثابتة حتى يتبع السحب الإصبع في الواجهة العربية؛ المحتوى يرجع لاتجاه اللغة
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func clamp(_ s: CGSize, _ b: CGSize) -> CGSize {
@@ -137,6 +139,7 @@ struct AIChatOverlay: View {
     private func frame<V: View>(_ v: V) -> some View {
         let t = settings.theme
         return v
+            .environment(\.layoutDirection, settings.arabic ? .rightToLeft : .leftToRight)
             .background(t.background.opacity(0.94))
             .overlay(CornerBrackets().stroke(t.accent, lineWidth: 1.5))
             .overlay(RoundedRectangle(cornerRadius: 3).stroke(t.dim, lineWidth: 0.6))
@@ -163,7 +166,7 @@ struct AIChatOverlay: View {
         let t = settings.theme
         return frame(VStack(spacing: 6) {
             HStack(spacing: 6) {
-                Text(tr("AI CHAT", "محادثة AI")).font(Mono.font(10, .bold)).tracking(1.5)
+                Text(tr("AI CHAT", "محادثة AI")).font(Mono.font(10, .bold)).tracking(hudTracking(tr("AI CHAT", "محادثة AI"), 1.5))
                 Text(tr("on-device", "على الجهاز")).font(Mono.font(9)).foregroundStyle(t.accent.opacity(0.6))
                 Spacer(minLength: 4)
                 Button { chat.newChat() } label: { Image(systemName: "square.and.pencil").frame(width: 12, height: 10) }

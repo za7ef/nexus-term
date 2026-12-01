@@ -219,8 +219,7 @@ private struct DownloadsSheet: View {
                 }
                 .padding(14)
             }
-            .hudScreen(tr("DOWNLOADS", "التنزيلات"))
-            .hudCloseButton(tr("Done", "تم")) { dismiss() }
+            .hudScreen(tr("DOWNLOADS", "التنزيلات"), .close(nil) { dismiss() })
         }
     }
 }

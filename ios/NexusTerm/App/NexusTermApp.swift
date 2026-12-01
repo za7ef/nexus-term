@@ -45,6 +45,7 @@ struct RootView: View {
         .onAppear {
             // كيبورد الحقول يُنشأ هنا مرة واحدة بعد جاهزية المشهد وقبل أي حقل نشط
             AppKeyboardInputView.prepare()
+            _ = InputFocus.shared
             FileStore.shared.refreshReadme()
             SystemMonitor.shared.start()
             if !checkedUpdate {

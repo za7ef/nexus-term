@@ -98,6 +98,6 @@ struct PolicyView: View {
             }
             .padding(14)
         }
-        .hudScreen(policy.title)
+        .hudScreen(policy.title, .back)
     }
 }

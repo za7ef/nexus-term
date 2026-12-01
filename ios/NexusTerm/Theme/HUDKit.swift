@@ -2,42 +2,59 @@
 // خلفية داكنة، ولوحات بحواف متوهجة، وخط mono، ومفاتيح تشغيل بنمط الواجهة.
 import SwiftUI
 
-/// خلفية الشاشة وشريط العنوان بثيم التطبيق بدل الشكل الافتراضي في iOS.
+enum HUDNavButton {
+    case none, back, close(String?, () -> Void)
+}
+
+/// خلفية الشاشة وهيدر مخصص بثيم التطبيق. شريط التنقل في النظام مخفي، فلا تظهر خلفية
+/// الزجاج (Liquid Glass) خلف الأزرار في iOS 26 وما بعده.
 struct HUDScreen: ViewModifier {
     let title: String
+    let button: HUDNavButton
     @EnvironmentObject private var settings: AppSettings
+    @Environment(\.dismiss) private var dismiss
 
     func body(content: Content) -> some View {
         let t = settings.theme
-        content
-            .scrollContentBackground(.hidden)
-            .background { ZStack { t.background; GridBackground().opacity(0.6) }.ignoresSafeArea() }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(t.background, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title).font(Mono.font(13, .bold)).tracking(1.5).foregroundStyle(t.accent)
-                        .shadow(color: t.accent.opacity(0.6), radius: 4)
+        VStack(spacing: 0) {
+            ZStack {
+                Text(title).font(Mono.font(13, .bold)).tracking(hudTracking(title, 1.5)).foregroundStyle(t.accent)
+                    .shadow(color: t.accent.opacity(0.6), radius: 4)
+                    .lineLimit(1)
+                    .padding(.horizontal, 70)
+                HStack {
+                    if case .back = button {
+                        Button { dismiss() } label: {
+                            Image(systemName: settings.arabic ? "chevron.right" : "chevron.left")
+                        }
+                        .buttonStyle(HUDButtonStyle())
+                        .accessibilityLabel(tr("Back", "رجوع"))
+                    }
+                    Spacer()
+                    if case .close(let label, let action) = button {
+                        Button(label ?? tr("Done", "تم"), action: action).buttonStyle(HUDButtonStyle())
+                    }
                 }
             }
-            .tint(t.accent)
-            .foregroundStyle(t.accent)
-            .preferredColorScheme(.dark)
+            .frame(height: 44)
+            .padding(.horizontal, 12)
+            Rectangle().fill(t.dim).frame(height: 1)
+            content
+                .scrollContentBackground(.hidden)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background { ZStack { t.background; GridBackground().opacity(0.6) }.ignoresSafeArea() }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarBackButtonHidden(true)
+        .tint(t.accent)
+        .foregroundStyle(t.accent)
+        .preferredColorScheme(.dark)
     }
 }
 
 extension View {
-    func hudScreen(_ title: String) -> some View { modifier(HUDScreen(title: title)) }
-
-    /// زر إغلاق بنمط الواجهة في شريط العنوان.
-    func hudCloseButton(_ label: String? = nil, action: @escaping () -> Void) -> some View {
-        toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(label ?? tr("Done", "تم"), action: action).buttonStyle(HUDButtonStyle())
-            }
-        }
+    func hudScreen(_ title: String, _ button: HUDNavButton = .none) -> some View {
+        modifier(HUDScreen(title: title, button: button))
     }
 }
 

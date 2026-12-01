@@ -72,7 +72,7 @@ struct BootView: View {
                             .shadow(color: t.accent, radius: 12)
                     }
                     Rectangle().fill(t.accent).frame(width: 220, height: 1).shadow(color: t.accent, radius: 4)
-                    Text(tr("ACCESS GRANTED", "تم منح الوصول")).font(Mono.font(12)).tracking(4).foregroundStyle(t.accent.opacity(0.8))
+                    Text(tr("ACCESS GRANTED", "تم منح الوصول")).font(Mono.font(12)).tracking(hudTracking(tr("ACCESS GRANTED", "تم منح الوصول"), 4)).foregroundStyle(t.accent.opacity(0.8))
                 }
                 .transition(.opacity.combined(with: .scale(scale: 1.08)))
             }

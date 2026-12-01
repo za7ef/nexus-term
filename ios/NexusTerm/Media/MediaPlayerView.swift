@@ -155,6 +155,8 @@ struct MediaPlayerOverlay: View {
         }
         .animation(.easeOut(duration: 0.18), value: mp.minimized)
         .animation(.easeOut(duration: 0.18), value: mp.visible)
+        // طبقة النوافذ بإحداثيات LTR ثابتة حتى يتبع السحب الإصبع في الواجهة العربية؛ المحتوى يرجع لاتجاه اللغة
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func clamp(_ s: CGSize, in b: CGSize) -> CGSize {
@@ -193,6 +195,7 @@ struct MediaPlayerOverlay: View {
             }
             .padding(.horizontal, 8)
             .frame(width: geo.size.width, height: geo.size.height)
+            .environment(\.layoutDirection, settings.arabic ? .rightToLeft : .leftToRight)
             .background(t.background.opacity(0.92))
             .overlay(CornerBrackets().stroke(t.accent, lineWidth: 1.5))
             .overlay(RoundedRectangle(cornerRadius: 3).stroke(t.dim, lineWidth: 0.6))
@@ -208,7 +211,7 @@ struct MediaPlayerOverlay: View {
         return VStack(spacing: 6) {
             // شريط العنوان: للسحب
             HStack(spacing: 6) {
-                Text(tr("MEDIA", "المشغل")).font(Mono.font(10, .bold)).tracking(1.5)
+                Text(tr("MEDIA", "المشغل")).font(Mono.font(10, .bold)).tracking(hudTracking(tr("MEDIA", "المشغل"), 1.5))
                 Text(mp.current?.lastPathComponent ?? "").font(Mono.font(10)).lineLimit(1)
                     .foregroundStyle(t.accent.opacity(0.7))
                 Spacer(minLength: 4)
@@ -278,6 +281,7 @@ struct MediaPlayerOverlay: View {
         }
         .padding(8)
         .frame(width: s.width, height: s.height)
+        .environment(\.layoutDirection, settings.arabic ? .rightToLeft : .leftToRight)
         .background(t.background.opacity(0.94))
         .overlay(CornerBrackets().stroke(t.accent, lineWidth: 1.5))
         .overlay(RoundedRectangle(cornerRadius: 3).stroke(t.dim, lineWidth: 0.6))

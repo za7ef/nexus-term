@@ -56,6 +56,8 @@ struct FileWindowsOverlay: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: wm.windows)
+        // طبقة النوافذ بإحداثيات LTR ثابتة حتى يتبع السحب الإصبع في الواجهة العربية؛ المحتوى يرجع لاتجاه اللغة
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -111,6 +113,7 @@ private struct FloatingFileWindow: View {
     private func chrome<V: View>(_ v: V) -> some View {
         let t = settings.theme
         return v
+            .environment(\.layoutDirection, settings.arabic ? .rightToLeft : .leftToRight)
             .background(t.background.opacity(0.95))
             .overlay(CornerBrackets().stroke(t.accent, lineWidth: 1.5))
             .overlay(RoundedRectangle(cornerRadius: 3).stroke(t.dim, lineWidth: 0.6))

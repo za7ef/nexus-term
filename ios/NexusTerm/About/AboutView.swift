@@ -81,7 +81,7 @@ struct AboutView: View {
             }
             .padding(14)
         }
-        .hudScreen(tr("ABOUT", "حول التطبيق"))
+        .hudScreen(tr("ABOUT", "حول التطبيق"), .back)
     }
 }
 
