@@ -1,0 +1,100 @@
+// محادثة الذكاء الاصطناعي في الطرفية بنموذج أبل على الجهاز (Foundation Models، iOS 26).
+// يعمل بلا إنترنت، ولا يتحوّل إلى أي نموذج آخر عند عدم توفره.
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+enum AIReply {
+    case unavailable(String)
+    case failed(String)
+}
+
+@MainActor
+final class TerminalAI {
+    static let shared = TerminalAI()
+    private init() {}
+
+    private var chatSession: AnyObject?
+
+    static let instructions = """
+    You are the assistant inside Nexus Term, a sci-fi terminal app on iPhone. \
+    Reply in the same language the user writes in. Keep answers short and clear, in plain text \
+    without Markdown formatting, because they are shown in a monospaced terminal.
+    """
+
+    /// سبب عدم التوفر، أو nil إذا كان النموذج جاهزًا.
+    func unavailableReason() -> String? {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            switch SystemLanguageModel.default.availability {
+            case .available:
+                return nil
+            case .unavailable(.deviceNotEligible):
+                return tr("This device does not support Apple Intelligence, so the on-device model is not available.",
+                          "هذا الجهاز لا يدعم Apple Intelligence، لذلك نموذج الجهاز غير متاح.")
+            case .unavailable(.appleIntelligenceNotEnabled):
+                return tr("Apple Intelligence is turned off. Turn it on in Settings > Apple Intelligence & Siri, then try again.",
+                          "Apple Intelligence غير مفعّل. فعّله من الإعدادات ← Apple Intelligence وSiri ثم أعد المحاولة.")
+            case .unavailable(.modelNotReady):
+                return tr("The on-device model is still downloading or preparing. Try again later.",
+                          "نموذج الجهاز ما زال يُنزَّل أو يُجهَّز. أعد المحاولة لاحقًا.")
+            case .unavailable:
+                return tr("The on-device model is not available right now.", "نموذج الجهاز غير متاح حاليًا.")
+            }
+        }
+        #endif
+        return tr("The on-device model needs iOS 26 or later with Apple Intelligence.",
+                  "نموذج الجهاز يحتاج iOS 26 أو أحدث مع Apple Intelligence.")
+    }
+
+    func resetChat() { chatSession = nil }
+
+    /// يرسل السؤال ويستدعي onText بالنص الكامل حتى الآن مع كل جزء جديد.
+    func ask(_ prompt: String, keepContext: Bool, onText: @escaping (String) -> Void) async -> AIReply? {
+        if let reason = unavailableReason() { return .unavailable(reason) }
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            let session: LanguageModelSession
+            if keepContext, let s = chatSession as? LanguageModelSession {
+                session = s
+            } else {
+                session = LanguageModelSession(instructions: Self.instructions)
+                if keepContext { chatSession = session }
+            }
+            do {
+                let stream = session.streamResponse(to: prompt)
+                for try await snapshot in stream {
+                    try Task.checkCancellation()
+                    onText(snapshot.content)
+                }
+                return nil
+            } catch is CancellationError {
+                return .failed("^C")
+            } catch let e as LanguageModelSession.GenerationError {
+                switch e {
+                case .exceededContextWindowSize:
+                    chatSession = nil
+                    return .failed(tr("The conversation got too long for the model. Context was reset; ask again.",
+                                      "المحادثة صارت أطول من قدرة النموذج. تمت إعادة تعيين السياق؛ أعد السؤال."))
+                case .unsupportedLanguageOrLocale:
+                    return .failed(tr("The on-device model does not support this language yet.",
+                                      "نموذج الجهاز لا يدعم هذه اللغة حاليًا."))
+                case .guardrailViolation:
+                    return .failed(tr("The model declined this request.", "رفض النموذج هذا الطلب."))
+                case .assetsUnavailable:
+                    return .failed(tr("The model files are not available right now. Try again later.",
+                                      "ملفات النموذج غير متاحة حاليًا. أعد المحاولة لاحقًا."))
+                case .rateLimited, .concurrentRequests:
+                    return .failed(tr("The model is busy. Try again in a moment.", "النموذج مشغول. أعد المحاولة بعد لحظة."))
+                default:
+                    return .failed(e.localizedDescription)
+                }
+            } catch {
+                return .failed(error.localizedDescription)
+            }
+        }
+        #endif
+        return .unavailable(unavailableReason() ?? "")
+    }
+}

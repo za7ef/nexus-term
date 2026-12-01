@@ -4,7 +4,7 @@ import SwiftUI
 
 struct TermLine: Identifiable, Equatable {
     enum Kind { case input, output, error, system, accent }
-    let id = UUID()
+    var id = UUID()
     let text: String
     let kind: Kind
 }
@@ -17,6 +17,8 @@ final class TerminalEngine: ObservableObject {
     @Published var input: String = ""
     @Published var cwd: URL = FileStore.shared.root
     @Published var busy = false
+    /// وضع المحادثة المتواصلة مع نموذج الجهاز (أمر ai).
+    @Published var aiMode = false
 
     private(set) var history: [String] = []
     private var historyIndex: Int?
@@ -38,6 +40,8 @@ final class TerminalEngine: ObservableObject {
         ("ping <host> [n]", "HTTPS round-trip time (n requests)", "زمن الاستجابة عبر HTTPS (عدد n من الطلبات)"),
         ("nslookup <host>", "resolve a hostname", "استعلام DNS عن اسم نطاق"),
         ("curl <url>", "fetch a URL and print the start of it", "جلب رابط وعرض بدايته"),
+        ("play <file>", "play audio/video in the floating player", "تشغيل صوت أو فيديو في المشغل العائم"),
+        ("ai [question]", "chat with the on-device model (exit to leave)", "محادثة مع نموذج الجهاز (exit للخروج)"),
         ("open <url|file>", "open in the built-in browser / viewer", "فتح في المتصفح أو العارض الداخلي"),
         ("search <words>", "web search in the built-in browser", "بحث في الويب داخل المتصفح"),
         ("web | files | sys", "switch view", "التنقل بين الأقسام"),
@@ -68,7 +72,7 @@ final class TerminalEngine: ObservableObject {
         return p == "/" ? "~" : "~" + p
     }
 
-    var prompt: String { "root@nexus:\(promptPath)$" }
+    var prompt: String { aiMode ? "ai>" : "root@nexus:\(promptPath)$" }
 
     func boot() {
         guard lines.isEmpty else { return }
@@ -180,6 +184,17 @@ final class TerminalEngine: ObservableObject {
         if history.last != trimmed { history.append(trimmed) }
         if history.count > 200 { history.removeFirst() }
         guard !busy else { err(tr("busy: press ^C to interrupt", "أمر قيد التنفيذ: اضغط ^C لإيقافه")); return }
+        if aiMode {
+            switch trimmed.lowercased() {
+            case "exit", "quit", "q":
+                aiMode = false
+                TerminalAI.shared.resetChat()
+                print(tr("left AI chat.", "تم الخروج من محادثة الذكاء الاصطناعي."), .system)
+            case "clear", "cls": clear()
+            default: askAI(trimmed, keepContext: true)
+            }
+            return
+        }
         run(trimmed)
     }
 
@@ -247,6 +262,8 @@ final class TerminalEngine: ObservableObject {
         case "nslookup", "dig", "host": runAsync { await self.nslookup(args) }
         case "curl", "wget": runAsync { await self.curl(args) }
         case "open": openTarget(args)
+        case "play": playMedia(args)
+        case "ai": startAI(args)
         case "search", "google", "ddg":
             guard !args.isEmpty else { err(tr("usage: search <words>", "الاستخدام: search <كلمات>")); return }
             if let u = BrowserStore.urlFromInput(args.joined(separator: " ")) {
@@ -284,8 +301,8 @@ final class TerminalEngine: ObservableObject {
         case "exit", "logout": clear(); boot()
         case "sudo": err(tr("sudo: permission denied. iOS apps run in a sandbox.", "sudo: الصلاحية مرفوضة. تطبيقات iOS تعمل داخل حاوية معزولة.")); SoundFX.shared.play(.denied, volume: 0.6)
         default:
-            err(tr("\(cmd): command not found. Type `help`.", "\(cmd): الأمر غير موجود. اكتب help."))
-            SoundFX.shared.play(.error, volume: 0.4)
+            // أي إدخال ليس أمرًا معروفًا يذهب إلى نموذج الجهاز
+            askAI(line, keepContext: false)
         }
     }
 
@@ -460,6 +477,73 @@ final class TerminalEngine: ObservableObject {
         } catch {
             err("curl: \(error.localizedDescription)")
         }
+    }
+
+    // MARK: - المشغل والذكاء الاصطناعي
+
+    private func playMedia(_ args: [String]) {
+        let mp = MediaPlayer.shared
+        guard let target = args.first else {
+            if mp.current != nil { mp.visible = true; mp.toggle(); return }
+            err(tr("usage: play <file>", "الاستخدام: play <ملف>")); return
+        }
+        guard let url = try? fs.resolve(args.joined(separator: " "), from: cwd), fs.exists(url).exists, !fs.exists(url).isDir else {
+            err(tr("play: \(target): no such file", "play: \(target): الملف غير موجود")); return
+        }
+        guard MediaPlayer.isMedia(url) else {
+            err(tr("play: \(target): not an audio or video file", "play: \(target): ليس ملف صوت أو فيديو")); return
+        }
+        mp.open(url)
+        print(tr("playing ", "جارٍ تشغيل ") + fs.displayPath(url), .system)
+    }
+
+    private func startAI(_ args: [String]) {
+        if let reason = TerminalAI.shared.unavailableReason() {
+            err("ai: " + reason)
+            SoundFX.shared.play(.denied, volume: 0.5)
+            return
+        }
+        if !args.isEmpty {
+            askAI(args.joined(separator: " "), keepContext: false)
+            return
+        }
+        aiMode = true
+        TerminalAI.shared.resetChat()
+        print(tr("AI chat (on-device model, offline). Type `exit` to leave.",
+                 "محادثة الذكاء الاصطناعي (نموذج الجهاز، بدون إنترنت). اكتب exit للخروج."), .accent)
+        SoundFX.shared.play(.granted, volume: 0.5)
+    }
+
+    private func askAI(_ text: String, keepContext: Bool) {
+        let anchor = UUID()
+        var started = false
+        runAsync {
+            let failure = await TerminalAI.shared.ask(text, keepContext: keepContext) { full in
+                self.replaceStream(anchor: anchor, text: full, started: started)
+                started = true
+            }
+            switch failure {
+            case .none: break
+            case .unavailable(let reason)?:
+                self.err("ai: " + reason)
+                SoundFX.shared.play(.denied, volume: 0.5)
+            case .failed(let reason)?:
+                if reason != "^C" { self.err("ai: " + reason); SoundFX.shared.play(.error, volume: 0.4) }
+            }
+        }
+    }
+
+    /// يستبدل أسطر الرد الجاري بالنص الكامل حتى الآن، مع صوت الكتابة.
+    private func replaceStream(anchor: UUID, text: String, started: Bool) {
+        if started, let i = lines.firstIndex(where: { $0.id == anchor }) {
+            lines.removeSubrange(i..<lines.count)
+        }
+        let parts = text.components(separatedBy: "\n")
+        for (k, part) in parts.enumerated() {
+            lines.append(TermLine(id: k == 0 ? anchor : UUID(), text: part, kind: .output))
+        }
+        if lines.count > maxLines { lines.removeFirst(lines.count - maxLines) }
+        SoundFX.shared.play(.stdout, volume: 0.3, minInterval: 0.06)
     }
 
     private func openTarget(_ args: [String]) {

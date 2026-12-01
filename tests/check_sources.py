@@ -15,13 +15,17 @@ errors = []
 
 forbidden = [
     "UIApplication.shared.open", "SFSafariViewController", "openURL(", "Link(destination",
-    "UIDocumentPickerViewController", "fileImporter", "fileExporter", "ShareLink",
+    "forExporting", "exportDocument", "fileImporter", "fileExporter", "ShareLink",
     "UIActivityViewController", "QLPreviewController", "UIFileSharingEnabled",
     "LSSupportsOpeningDocumentsInPlace",
 ]
 swift_files = list(src.rglob("*.swift"))
 for f in swift_files:
     text = f.read_text(encoding="utf-8")
+    # منتقي المستندات مسموح للاستيراد كنسخة فقط
+    for m in re.finditer(r"UIDocumentPickerViewController\(([^)]*)\)", text):
+        if "forOpeningContentTypes" not in m.group(1) or "asCopy: true" not in m.group(1):
+            errors.append(f"{f.relative_to(root)}: document picker must be import-only (asCopy: true)")
     for token in forbidden:
         # Router.shared.openURL هو المتصفح الداخلي وليس فتحًا خارجيًا
         hits = [m.start() for m in re.finditer(re.escape(token), text)]

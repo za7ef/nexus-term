@@ -11,6 +11,7 @@ struct FilesView: View {
     @State private var promptFocused = false
     @State private var pendingDelete: FileItem?
     @State private var clipboard: URL?
+    @State private var importSource: ImportSource?
 
     private let fs = FileStore.shared
 
@@ -48,6 +49,8 @@ struct FilesView: View {
                     if let clip = clipboard {
                         Button { paste(clip) } label: { Label(tr("Paste ", "لصق ") + clip.lastPathComponent, systemImage: "doc.on.clipboard") }
                     }
+                    Button { importSource = .files } label: { Label(tr("Import from Files", "استيراد من الملفات"), systemImage: "square.and.arrow.down") }
+                    Button { importSource = .photos } label: { Label(tr("Import from Photos", "استيراد من الصور"), systemImage: "photo.on.rectangle") }
                     Button { reload() } label: { Label(tr("Refresh", "تحديث"), systemImage: "arrow.clockwise") }
                 } label: { Image(systemName: "plus") }
                     .buttonStyle(HUDButtonStyle())
@@ -75,6 +78,18 @@ struct FilesView: View {
         }
         .onAppear(perform: reload)
         .onChange(of: router.filesPath) { _, _ in reload() }
+        .sheet(item: $importSource) { src in
+            let done: (Int) -> Void = { n in
+                importSource = nil
+                reload()
+                if n > 0 { router.showToast(tr("IMPORTED \(n) FILE(S)", "تم استيراد \(n) ملف")); SoundFX.shared.play(.granted, volume: 0.5) }
+                else if n == 0 { router.showToast(tr("IMPORT FAILED", "تعذّر الاستيراد")) }
+            }
+            switch src {
+            case .files: DocumentImportPicker(destination: router.filesPath, onDone: done).ignoresSafeArea()
+            case .photos: PhotoImportPicker(destination: router.filesPath, onDone: done).ignoresSafeArea()
+            }
+        }
         .overlay {
             if let p = prompt {
                 HUDDialog(title: p.title) {

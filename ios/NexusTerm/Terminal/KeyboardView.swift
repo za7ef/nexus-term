@@ -279,40 +279,74 @@ extension KeyEvent: Equatable {}
 // MARK: - تركيب الكيبورد في صفحات الويب
 
 enum WebKeyboard {
-    /// يستبدل كيبورد الجهاز وشريط «Done» فوقه في حقول صفحات الويب بكيبورد التطبيق.
-    /// الطريقة: صنف فرعي وقت التشغيل لعرض المحتوى الداخلي في WKWebView (WKContentView)
-    /// يعيد كتابة inputView وinputAccessoryView. الكتابة تصل للصفحة عبر insertText وdeleteBackward.
-    static func install(in webView: WKWebView) {
-        guard let content = webView.scrollView.subviews.first(where: { NSStringFromClass(type(of: $0)).hasPrefix("WKContent") }) else { return }
-        let original: AnyClass = type(of: content)
-        let originalName = NSStringFromClass(original)
-        if originalName.hasSuffix("_NexusKeyboard") { return }
-        let subName = originalName + "_NexusKeyboard"
+    /// يستبدل كيبورد الجهاز وشريط «Done» في حقول صفحات الويب بكيبورد التطبيق.
+    ///
+    /// النسخة 1.1 كانت تغيّر صنف الكائن (object_setClass) إلى صنف فرعي مُنشأ وقت التشغيل.
+    /// هذا يتعارض مع آلية KVO التي تغيّر صنف الكائن نفسه داخليًا، وقد يسبب إغلاق التطبيق عند لمس حقل.
+    /// الآن تُستبدل دالتا inputView وinputAccessoryView مرة واحدة في صنف WKContentView الأصلي
+    /// مع الاحتفاظ بالتنفيذ الأصلي، دون تغيير صنف أي كائن.
+    ///
+    /// حماية من الإغلاق: قبل أول عرض للكيبورد في صفحة ويب يُحفظ علم «قيد التجربة»، ويُمسح عند ظهور
+    /// الكيبورد فعلًا. إذا أُغلق التطبيق قبل ذلك يبقى العلم، فيُعطَّل كيبورد التطبيق في صفحات الويب
+    /// عند التشغيل التالي ويظهر كيبورد الجهاز بدلًا منه.
+    private static let pendingKey = "webKeyboardPending"
+    static let disabledKey = "webKeyboardDisabled"
+    private static var installed = false
+    private static var verified = false
+    private static var originalInput: IMP?
+    private static var originalAccessory: IMP?
 
-        var sub: AnyClass? = NSClassFromString(subName)
-        if sub == nil, let created = objc_allocateClassPair(original, subName, 0) {
-            let inputSel = #selector(getter: UIResponder.inputView)
-            let accessorySel = #selector(getter: UIResponder.inputAccessoryView)
-            typealias Getter = @convention(c) (AnyObject, Selector) -> UIView?
-            let superInput = class_getMethodImplementation(original, inputSel)
-            let superAccessory = class_getMethodImplementation(original, accessorySel)
-
-            let inputBlock: @convention(block) (AnyObject) -> UIView? = { obj in
-                if let v = AppKeyboardInputView.active { return v }
-                guard let imp = superInput else { return nil }
-                return unsafeBitCast(imp, to: Getter.self)(obj, inputSel)
-            }
-            let accessoryBlock: @convention(block) (AnyObject) -> UIView? = { obj in
-                if AppKeyboardInputView.active != nil { return nil }
-                guard let imp = superAccessory else { return nil }
-                return unsafeBitCast(imp, to: Getter.self)(obj, accessorySel)
-            }
-            class_addMethod(created, inputSel, imp_implementationWithBlock(inputBlock), "@@:")
-            class_addMethod(created, accessorySel, imp_implementationWithBlock(accessoryBlock), "@@:")
-            objc_registerClassPair(created)
-            sub = created
+    /// يُستدعى مرة عند بدء التطبيق.
+    static func checkPreviousCrash() {
+        let d = UserDefaults.standard
+        if d.bool(forKey: pendingKey) {
+            d.set(false, forKey: pendingKey)
+            d.set(true, forKey: disabledKey)
         }
-        if let sub { object_setClass(content, sub) }
+        verified = d.bool(forKey: "webKeyboardVerified")
+        NotificationCenter.default.addObserver(forName: UIResponder.keyboardDidShowNotification, object: nil, queue: .main) { _ in
+            if d.bool(forKey: pendingKey) {
+                d.set(false, forKey: pendingKey)
+                d.set(true, forKey: "webKeyboardVerified")
+                verified = true
+            }
+        }
+    }
+
+    static var enabled: Bool { !UserDefaults.standard.bool(forKey: disabledKey) }
+
+    static func install(in webView: WKWebView) {
+        guard Thread.isMainThread, !installed, enabled else { return }
+        guard let content = webView.scrollView.subviews.first(where: { NSStringFromClass(type(of: $0)).contains("WKContent") }) else { return }
+        // الصنف الأصلي، وليس صنفًا وسيطًا أنشأته KVO
+        var cls: AnyClass? = type(of: content)
+        while let c = cls, NSStringFromClass(c) != "WKContentView" { cls = class_getSuperclass(c) }
+        guard let target = cls else { return }
+        let inputSel = #selector(getter: UIResponder.inputView)
+        let accessorySel = #selector(getter: UIResponder.inputAccessoryView)
+        guard let inputMethod = class_getInstanceMethod(target, inputSel),
+              let accessoryMethod = class_getInstanceMethod(target, accessorySel) else { return }
+        installed = true
+        typealias Getter = @convention(c) (AnyObject, Selector) -> UIView?
+        originalInput = method_getImplementation(inputMethod)
+        originalAccessory = method_getImplementation(accessoryMethod)
+
+        let inputBlock: @convention(block) (AnyObject) -> UIView? = { obj in
+            if enabled, let v = AppKeyboardInputView.active {
+                if !verified { UserDefaults.standard.set(true, forKey: pendingKey) }
+                return v
+            }
+            guard let imp = originalInput else { return nil }
+            return unsafeBitCast(imp, to: Getter.self)(obj, inputSel)
+        }
+        let accessoryBlock: @convention(block) (AnyObject) -> UIView? = { obj in
+            if enabled, AppKeyboardInputView.active != nil { return nil }
+            guard let imp = originalAccessory else { return nil }
+            return unsafeBitCast(imp, to: Getter.self)(obj, accessorySel)
+        }
+        // class_replaceMethod يضيف الدالة للصنف نفسه إذا كانت موروثة، ولا يمس الصنف الأب
+        class_replaceMethod(target, inputSel, imp_implementationWithBlock(inputBlock), method_getTypeEncoding(inputMethod))
+        class_replaceMethod(target, accessorySel, imp_implementationWithBlock(accessoryBlock), method_getTypeEncoding(accessoryMethod))
     }
 }
 

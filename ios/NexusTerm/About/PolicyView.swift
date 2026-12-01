@@ -37,7 +37,10 @@ enum Policy {
                 ("Device readings", "CPU, RAM, storage, battery and network data are read on the device only to display them, and are neither stored nor sent."),
                 ("Network connections", "The app connects to the internet only in these cases:\n• Checking for a newer release on GitHub.\n• Getting the public IP and its approximate location (city and coordinates) for the map, through ipwho.is, or ipapi.co as a fallback. This can be turned off in Settings with \"Show location on map\".\n• The ip command requests the public IP from ipify.\n• The ping, curl and nslookup commands connect only to addresses the user types.\nThese services have their own privacy policies, and the app sends them nothing about the user beyond what any network request carries automatically, such as the public IP."),
                 ("In-app browser", "Sites visited in the in-app browser handle data under their own policies. Cookies and site data are stored only inside the app, and open tab links are saved to restore them on next launch. The default search engine is DuckDuckGo."),
-                ("Permissions", "The app does not request location, photos, camera, microphone, or contacts permission."),
+                ("Importing files", "Files can be imported into the app from the Files app or from Photos. Imported files are copied into the app and nothing is ever exported or shared out of it. The Photos picker is provided by iOS and gives the app only the items selected, without access to the photo library."),
+                ("On-device AI", "AI chat in the terminal uses Apple's on-device model (Apple Intelligence). Questions and answers are processed on the device without internet, are not stored, and are not sent to any server. No other model is used."),
+                ("Media player", "Audio and video files play inside the app only. Playback info (file name) is shown on the lock screen controls while playing."),
+                ("Permissions", "The app does not request location, photo library, camera, microphone, or contacts permission."),
                 ("Changes", "This policy may be updated with new releases, and the last update date appears at the top of the page."),
             ]
         }
@@ -65,7 +68,10 @@ enum Policy {
                 ("قراءات الجهاز", "تُقرأ بيانات المعالج والذاكرة والتخزين والبطارية والشبكة على الجهاز لعرضها فقط، ولا تُحفظ ولا تُرسل."),
                 ("الاتصالات الشبكية", "يتصل التطبيق بالإنترنت في الحالات التالية فقط:\n• التحقق من وجود إصدار أحدث عبر GitHub.\n• معرفة العنوان العام وموقعه التقريبي (المدينة والإحداثيات) لعرضه على الخريطة، عبر خدمة ipwho.is، أو ipapi.co عند تعذّرها. يمكن إيقاف ذلك من الإعدادات عبر «إظهار الموقع على الخريطة».\n• الأمر ip يطلب العنوان العام من خدمة ipify.\n• الأوامر ping وcurl وnslookup تتصل بالعناوين التي يكتبها المستخدم فقط.\nتخضع هذه الخدمات لسياسات الخصوصية الخاصة بها، ولا يُرسل لها التطبيق أي معلومات عن المستخدم غير ما يصل تلقائيًا مع أي طلب شبكي، مثل العنوان العام."),
                 ("المتصفح الداخلي", "المواقع التي تُزار في المتصفح الداخلي تتعامل مع البيانات وفق سياساتها الخاصة. تُحفظ ملفات تعريف الارتباط وبيانات المواقع داخل التطبيق فقط، وتُحفظ روابط التبويبات المفتوحة لاستعادتها عند التشغيل التالي. ومحرك البحث الافتراضي DuckDuckGo."),
-                ("الصلاحيات", "لا يطلب التطبيق صلاحية الموقع أو الصور أو الكاميرا أو الميكروفون أو جهات الاتصال."),
+                ("استيراد الملفات", "يمكن استيراد الملفات إلى التطبيق من تطبيق الملفات أو من الصور. تُنسخ الملفات المستوردة إلى داخل التطبيق، ولا يُصدَّر أو يُشارَك أي شيء إلى خارجه. منتقي الصور من iOS نفسه، ويعطي التطبيق العناصر المختارة فقط دون الوصول إلى مكتبة الصور."),
+                ("الذكاء الاصطناعي على الجهاز", "محادثة الذكاء الاصطناعي في الطرفية تستخدم نموذج أبل على الجهاز (Apple Intelligence). تُعالَج الأسئلة والردود على الجهاز دون إنترنت، ولا تُحفظ ولا تُرسل لأي خادم. ولا يُستخدم أي نموذج آخر."),
+                ("مشغل الوسائط", "ملفات الصوت والفيديو تُشغَّل داخل التطبيق فقط. يظهر اسم الملف في أزرار التحكم على شاشة القفل أثناء التشغيل."),
+                ("الصلاحيات", "لا يطلب التطبيق صلاحية الموقع أو مكتبة الصور أو الكاميرا أو الميكروفون أو جهات الاتصال."),
                 ("التعديلات", "قد تُحدَّث هذه السياسة مع الإصدارات الجديدة، ويظهر تاريخ آخر تحديث أعلى الصفحة."),
             ]
         }

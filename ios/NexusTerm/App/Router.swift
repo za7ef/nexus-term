@@ -47,6 +47,8 @@ final class Router: ObservableObject {
     }
 
     func preview(_ url: URL) {
+        // الصوت والفيديو يفتحان في المشغل العائم
+        if MediaPlayer.isMedia(url) { MediaPlayer.shared.open(url); return }
         previewFile = url
     }
 

@@ -5,6 +5,10 @@ import SwiftUI
 struct NexusTermApp: App {
     @StateObject private var settings = AppSettings.shared
 
+    init() {
+        WebKeyboard.checkPreviousCrash()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -97,6 +101,8 @@ struct MainView: View {
                 .padding(.bottom, 2)
 
                 ScanlineOverlay()
+
+                MediaPlayerOverlay()
 
                 if let toast = router.toast {
                     VStack {
