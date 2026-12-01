@@ -37,6 +37,7 @@ struct SettingsView: View {
                         ForEach([("system", "System (device)", "لغة الجهاز"), ("ar", "العربية", "العربية"), ("en", "English", "English")], id: \.0) { opt in
                             Button {
                                 settings.language = opt.0
+                                FileStore.shared.refreshReadme()
                                 SoundFX.shared.play(.granted, volume: 0.5)
                             } label: {
                                 HStack {

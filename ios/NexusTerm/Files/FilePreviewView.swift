@@ -9,28 +9,19 @@ struct PreviewTarget: Identifiable {
     var id: String { url.path }
 }
 
-struct FilePreviewView: View {
+/// محتوى عارض الملف داخل النافذة العائمة.
+struct FilePreviewContent: View {
     let url: URL
-    @EnvironmentObject private var settings: AppSettings
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
 
     var body: some View {
-        let t = settings.theme
-        let kind = FileKind.of(url: url, isDirectory: false)
-        NavigationStack {
-            ZStack {
-                t.background.ignoresSafeArea()
-                switch kind {
-                case .image: ImagePreview(url: url)
-                case .video, .audio: MediaPreview(url: url)
-                case .pdf: PDFPreview(url: url)
-                case .text: TextPreview(url: url)
-                case .html: HTMLPreview(url: url)
-                default: HexPreview(url: url)
-                }
-            }
-            .hudScreen(url.lastPathComponent)
-            .hudCloseButton(tr("Close", "إغلاق")) { dismiss() }
+        switch FileKind.of(url: url, isDirectory: false) {
+        case .image: ImagePreview(url: url)
+        case .video, .audio: MediaPreview(url: url)
+        case .pdf: PDFPreview(url: url)
+        case .text: TextPreview(url: url)
+        case .html: HTMLPreview(url: url, onClose: onClose)
+        default: HexPreview(url: url)
         }
     }
 }
@@ -91,8 +82,8 @@ private struct PDFPreview: UIViewRepresentable {
 
 private struct HTMLPreview: View {
     let url: URL
+    let onClose: () -> Void
     @ObservedObject private var router = Router.shared
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
@@ -100,7 +91,7 @@ private struct HTMLPreview: View {
             Image(systemName: "globe").font(.system(size: 40))
             Text(url.lastPathComponent).font(Mono.font(12))
             Button(tr("OPEN IN BROWSER", "فتح في المتصفح")) {
-                dismiss()
+                onClose()
                 router.openURL(url, newTab: true)
             }
             .buttonStyle(HUDButtonStyle())

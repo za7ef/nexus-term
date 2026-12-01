@@ -45,6 +45,7 @@ struct RootView: View {
         .onAppear {
             // كيبورد الحقول يُنشأ هنا مرة واحدة بعد جاهزية المشهد وقبل أي حقل نشط
             AppKeyboardInputView.prepare()
+            FileStore.shared.refreshReadme()
             SystemMonitor.shared.start()
             if !checkedUpdate {
                 checkedUpdate = true
@@ -104,6 +105,8 @@ struct MainView: View {
 
                 ScanlineOverlay()
 
+                FileWindowsOverlay()
+
                 MediaPlayerOverlay()
 
                 AIChatOverlay()
@@ -133,10 +136,6 @@ struct MainView: View {
         .sheet(isPresented: $router.showSettings) {
             SettingsView().environmentObject(settings)
                 .presentationBackground(settings.theme.background)
-        }
-        .fullScreenCover(item: Binding(get: { router.previewFile.map(PreviewTarget.init) },
-                                       set: { router.previewFile = $0?.url })) { target in
-            FilePreviewView(url: target.url).environmentObject(settings)
         }
         .sheet(item: Binding(get: { updater.available }, set: { if $0 == nil { updater.dismiss() } })) { release in
             UpdateSheet(release: release,

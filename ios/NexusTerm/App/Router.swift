@@ -33,7 +33,6 @@ final class Router: ObservableObject {
     }
     @Published var showSettings = false
     @Published var filesPath: URL = FileStore.shared.root
-    @Published var previewFile: URL?
     @Published var toast: String?
 
     func openURL(_ url: URL, newTab: Bool = false) {
@@ -49,7 +48,7 @@ final class Router: ObservableObject {
     func preview(_ url: URL) {
         // الصوت والفيديو يفتحان في المشغل العائم
         if MediaPlayer.isMedia(url) { MediaPlayer.shared.open(url); return }
-        previewFile = url
+        FileWindows.shared.open(url)
     }
 
     func showToast(_ text: String) {

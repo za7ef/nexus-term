@@ -75,21 +75,35 @@ final class FileStore {
         for name in ["Downloads", "Notes"] {
             try? fm.createDirectory(at: root.appendingPathComponent(name), withIntermediateDirectories: true)
         }
-        let readme = root.appendingPathComponent("README.txt")
-        if !fm.fileExists(atPath: readme.path) {
-            let text = """
-            NEXUS TERM — PRIVATE SANDBOX
-            ============================
-            This storage lives only inside the app.
-            Browser downloads are saved in /Downloads.
-            Type `help` in the terminal for available commands.
+        refreshReadme()
+    }
 
-            مساحة خاصة داخل التطبيق فقط.
-            تنزيلات المتصفح تُحفظ في /Downloads.
-            اكتب help أو مساعدة في الطرفية لعرض الأوامر.
-            """
-            try? text.write(to: readme, atomically: true, encoding: .utf8)
+    private static let readmeEN = """
+    NEXUS TERM — PRIVATE SANDBOX
+    ============================
+    This storage lives only inside the app.
+    Browser downloads are saved in /Downloads.
+    Type `help` in the terminal for available commands.
+    """
+
+    private static let readmeAR = """
+    NEXUS TERM — مساحة خاصة
+    ============================
+    هذه المساحة موجودة داخل التطبيق فقط.
+    تنزيلات المتصفح تُحفظ في /Downloads.
+    اكتب help في الطرفية لعرض الأوامر.
+    """
+
+    /// ملف README.txt الافتراضي يتبع لغة التطبيق، ولا يُمس إذا عدّله المستخدم.
+    func refreshReadme() {
+        let readme = root.appendingPathComponent("README.txt")
+        let wanted = AppSettings.shared.arabic ? Self.readmeAR : Self.readmeEN
+        if let current = try? String(contentsOf: readme, encoding: .utf8) {
+            let isDefault = current == Self.readmeEN || current == Self.readmeAR
+                || (current.contains("NEXUS TERM — PRIVATE SANDBOX") && current.contains("اكتب help أو مساعدة"))
+            guard isDefault, current != wanted else { return }
         }
+        try? wanted.write(to: readme, atomically: true, encoding: .utf8)
     }
 
     var downloads: URL { root.appendingPathComponent("Downloads", isDirectory: true) }
