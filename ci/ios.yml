@@ -1,0 +1,99 @@
+# بناء تطبيق Nexus Term غير موقّع (IPA) على مشغّل macOS، ونشره في إصدار مستقل لكل بناء.
+# يُوقَّع الملف لاحقًا على الجهاز بأداة التثبيت الجانبي (SideStore أو Feather أو غيرهما).
+name: تطبيق iOS
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ios-build
+  cancel-in-progress: false
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: الأدوات
+        run: brew install xcodegen
+      - name: اختبار منطق الطرفية والملفات
+        run: python3 tests/check_sources.py
+      - name: رقم الإصدار والبناء
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # رقم الإصدار يُرفع تلقائيًا إذا كان منشورًا من قبل، فلكل بناء رقم إصدار جديد
+          python3 scripts/next_version.py ios/project.yml --commit
+          VERSION=$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' ios/project.yml | head -1)
+          test -n "$VERSION"
+          BUILD=${{ github.run_number }}
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION-b$BUILD" >> "$GITHUB_OUTPUT"
+          echo "الإصدار $VERSION، البناء $BUILD"
+      - name: توليد مشروع Xcode
+        working-directory: ios
+        run: xcodegen generate
+      - name: البناء
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project NexusTerm.xcodeproj -target NexusTerm -configuration Release -sdk iphoneos \
+            ARCHS=arm64 SYMROOT="$PWD/build" \
+            MARKETING_VERSION=${{ steps.ver.outputs.version }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || {
+              echo "::error::فشل البناء. الأخطاء:"
+              grep -E "error:|fatal error|\*\* BUILD FAILED" build.log | head -100
+              echo "---- آخر 200 سطر من السجل ----"
+              tail -200 build.log
+              exit 1
+            }
+          grep -E "warning:" build.log | head -50 || true
+          tail -5 build.log
+          test -d build/Release-iphoneos/NexusTerm.app
+      - name: سجل البناء
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ios/build.log
+          if-no-files-found: ignore
+      - name: تجميع IPA
+        working-directory: ios
+        run: |
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" build/Release-iphoneos/NexusTerm.app/Info.plist
+          ls build/Release-iphoneos/NexusTerm.app/*.wav | wc -l
+          rm -rf Payload && mkdir Payload && cp -R build/Release-iphoneos/NexusTerm.app Payload/
+          zip -qry NexusTerm.ipa Payload
+          ls -la NexusTerm.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusTerm-ipa
+          path: ios/NexusTerm.ipa
+      - name: نشر الإصدار
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          BUILD: ${{ steps.ver.outputs.build }}
+        run: |
+          cp ios/NexusTerm.ipa "NexusTerm-$VERSION-b$BUILD.ipa"
+          # يُعاد النشر حتى 5 مرات عند أخطاء GitHub المؤقتة
+          for i in 1 2 3 4 5; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "NexusTerm-$VERSION-b$BUILD.ipa" --clobber && exit 0
+            elif gh release create "$TAG" "NexusTerm-$VERSION-b$BUILD.ipa" \
+                --target "${{ github.sha }}" \
+                --title "Nexus Term $VERSION (Build $BUILD)" \
+                --notes-file ios/whatsnew.md \
+                --latest; then
+              exit 0
+            fi
+            echo "::warning::فشل النشر (المحاولة $i)، إعادة المحاولة بعد $((i * 20)) ثانية"
+            sleep $((i * 20))
+          done
+          echo "::error::تعذّر نشر الإصدار بعد 5 محاولات"
+          exit 1
