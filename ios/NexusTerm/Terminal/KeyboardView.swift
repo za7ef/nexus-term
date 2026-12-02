@@ -248,7 +248,7 @@ final class AppKeyboardInputView: UIInputView {
 
     /// هل كيبورد التطبيق مطلوب؟ لا يلمس الكيبورد نفسه، لاستخدامه داخل inputAccessoryView.
     static var wanted: Bool { !AppSettings.shared.systemKeyboard }
-    static let height: CGFloat = 5 * 34 + 5 * 4 + 26 + 16
+    static let height: CGFloat = 252   // 5 صفوف × 34 + 5 فواصل × 4 + صف الإخفاء 26 + هامش 16
 
     private let host: UIHostingController<AnyView>
 
@@ -256,22 +256,39 @@ final class AppKeyboardInputView: UIInputView {
         let settings = AppSettings.shared
         host = UIHostingController(rootView: AnyView(
             KeyboardView(mode: .field, onKey: AppKeyboardInputView.send)
-                .padding(.horizontal, 4).padding(.vertical, 8)
+                .padding(.horizontal, 2).padding(.vertical, 8)
                 .environmentObject(settings)
         ))
         super.init(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: Self.height), inputViewStyle: .keyboard)
-        allowsSelfSizing = false
+        allowsSelfSizing = true
         autoresizingMask = [.flexibleWidth]
         backgroundColor = UIColor(settings.theme.background)
         host.view.backgroundColor = .clear
-        host.view.frame = bounds
-        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        // الكيبورد بارتفاع ثابت مثبّت أعلى المنطقة الآمنة، والمساحة تحته لمؤشر الهوم
+        host.view.translatesAutoresizingMaskIntoConstraints = false
         addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: topAnchor),
+            host.view.heightAnchor.constraint(equalToConstant: Self.height),
+            host.view.bottomAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.bottomAnchor),
+        ])
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: Self.height) }
+    override var intrinsicContentSize: CGSize {
+        let bottom = window?.safeAreaInsets.bottom
+            ?? UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.bottom
+            ?? 0
+        return CGSize(width: UIView.noIntrinsicMetric, height: Self.height + bottom)
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        invalidateIntrinsicContentSize()
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
