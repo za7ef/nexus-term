@@ -38,7 +38,8 @@ struct KeyboardView: View {
             case .down: engine.historyDown()
             case .interrupt: engine.interrupt()
             case .clear: engine.clear()
-            case .left, .right, .dismiss: break
+            case .dismiss: engine.keyboardHidden = true
+            case .left, .right: break
             }
         }
     }
@@ -84,7 +85,7 @@ struct KeyboardView: View {
                     KeySpec(label: "↑", action: .up, weight: 1.2),
                     KeySpec(label: "↓", action: .down, weight: 1.2)]
         case .field:
-            return [KeySpec(label: "⌄", action: .dismiss, weight: 1.3),
+            return [KeySpec(label: "/", action: .char("/", shifted: ":")),
                     lang,
                     KeySpec(label: arabic ? "،" : ",", action: .char(arabic ? "،" : ",", shifted: arabic ? "؟" : "?")),
                     KeySpec(label: "", action: .space, weight: 5),
@@ -112,6 +113,18 @@ struct KeyboardView: View {
                 }
                 .frame(height: 34)
             }
+            // صف صغير أسفل الكيبورد: زر الإخفاء في الزاوية
+            HStack {
+                Spacer()
+                Button { press(KeySpec(label: "", action: .dismiss)) } label: {
+                    Image(systemName: "keyboard.chevron.compact.down")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 34, height: 16)
+                }
+                .buttonStyle(HUDButtonStyle())
+                .accessibilityLabel(tr("Hide keyboard", "إخفاء الكيبورد"))
+            }
+            .frame(height: 26)
         }
         // ترتيب المفاتيح ثابت من اليسار لليمين مثل كيبورد الجهاز، حتى لو كانت لغة الواجهة عربية
         .environment(\.layoutDirection, .leftToRight)
@@ -235,7 +248,7 @@ final class AppKeyboardInputView: UIInputView {
 
     /// هل كيبورد التطبيق مطلوب؟ لا يلمس الكيبورد نفسه، لاستخدامه داخل inputAccessoryView.
     static var wanted: Bool { !AppSettings.shared.systemKeyboard }
-    static let height: CGFloat = 5 * 34 + 4 * 4 + 16
+    static let height: CGFloat = 5 * 34 + 5 * 4 + 26 + 16
 
     private let host: UIHostingController<AnyView>
 
@@ -398,6 +411,7 @@ struct AppTextField: UIViewRepresentable {
     var keyboardType: UIKeyboardType = .default
     var returnKey: UIReturnKeyType = .default
     var focused: Binding<Bool>? = nil
+    var secure: Bool = false
     var onSubmit: () -> Void = {}
 
     @EnvironmentObject private var settings: AppSettings
@@ -415,6 +429,8 @@ struct AppTextField: UIViewRepresentable {
         f.keyboardAppearance = .dark
         f.keyboardType = keyboardType
         f.returnKeyType = returnKey
+        f.isSecureTextEntry = secure
+        if secure { f.textContentType = .password }
         f.setContentHuggingPriority(.defaultLow, for: .horizontal)
         f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         f.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)

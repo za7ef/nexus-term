@@ -54,6 +54,8 @@ struct SettingsView: View {
                         }
                     }
 
+                    AISettingsSection()
+
                     HUDSection(title: tr("EFFECTS", "المؤثرات"), footer: tr("Sounds follow the device silent switch.", "الأصوات تتبع زر الصامت في الجهاز.")) {
                         Toggle(tr("Interface sounds", "أصوات الواجهة"), isOn: $settings.sounds)
                         HUDDivider()

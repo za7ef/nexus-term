@@ -19,6 +19,8 @@ final class TerminalEngine: ObservableObject {
     @Published var busy = false
     /// وضع المحادثة المتواصلة مع نموذج الجهاز (أمر ai).
     @Published var aiMode = false
+    /// كيبورد الطرفية المدمج مخفي بزر الإخفاء أسفله.
+    @Published var keyboardHidden = false
 
     private(set) var history: [String] = []
     private var historyIndex: Int?
@@ -505,7 +507,7 @@ final class TerminalEngine: ObservableObject {
         }
         // نافذة المحادثة العائمة؛ مع سؤال يُرسل فيها مباشرة
         AIChat.shared.open(asking: args.isEmpty ? nil : args.joined(separator: " "))
-        print(tr("AI chat window opened (on-device model, offline).", "فُتحت نافذة محادثة الذكاء الاصطناعي (نموذج الجهاز، بدون إنترنت)."), .system)
+        print(tr("AI chat window opened: ", "فُتحت نافذة محادثة الذكاء الاصطناعي: ") + AIConfig.label, .system)
     }
 
     private func askAI(_ text: String, keepContext: Bool) {

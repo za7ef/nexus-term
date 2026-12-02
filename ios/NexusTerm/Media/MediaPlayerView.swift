@@ -251,42 +251,79 @@ struct MediaPlayerOverlay: View {
             .font(Mono.font(9)).foregroundStyle(t.accent.opacity(0.7))
             .environment(\.layoutDirection, .leftToRight)
 
-            // أزرار النقل تبقى من اليسار إلى اليمين كما في مشغلات iOS
-            HStack(spacing: 6) {
-                Button { mp.previous() } label: { Image(systemName: "backward.end.fill") }
-                Button { mp.skip(-10) } label: { Image(systemName: "gobackward.10") }
-                Button { mp.toggle() } label: { Image(systemName: mp.isPlaying ? "pause.fill" : "play.fill").frame(width: 22) }
-                    .buttonStyle(HUDButtonStyle(active: true))
-                Button { mp.skip(10) } label: { Image(systemName: "goforward.10") }
-                Button { mp.next() } label: { Image(systemName: "forward.end.fill") }
+            // أزرار النقل تبقى من اليسار إلى اليمين كما في مشغلات iOS؛ في النافذة الضيقة تُحذف أزرار القفز ±10
+            ViewThatFits(in: .horizontal) {
+                transport(full: true)
+                transport(full: false)
             }
-            .buttonStyle(HUDButtonStyle())
             .environment(\.layoutDirection, .leftToRight)
 
-            HStack(spacing: 6) {
-                Image(systemName: mp.volume == 0 ? "speaker.slash" : "speaker.wave.2").font(.system(size: 11)).foregroundStyle(t.accent)
-                GlowSlider(value: $mp.volume).frame(maxWidth: 110)
-                Spacer(minLength: 2)
-                Button { mp.cycleRate() } label: { Text(rateLabel).frame(minWidth: 30) }
-                    .buttonStyle(HUDButtonStyle())
-                    .accessibilityLabel(tr("Speed", "السرعة"))
-                Button { mp.cycleRepeat() } label: { Image(systemName: mp.repeatMode.icon) }
-                    .buttonStyle(HUDButtonStyle(active: mp.repeatMode != .off))
-                    .accessibilityLabel(tr("Repeat", "تكرار"))
-                Button { mp.showPlaylist.toggle() } label: { Image(systemName: "list.bullet") }
-                    .buttonStyle(HUDButtonStyle(active: mp.showPlaylist))
-                    .accessibilityLabel(tr("Playlist", "قائمة التشغيل"))
+            ViewThatFits(in: .horizontal) {
+                optionsRow(volumeWidth: 110)
+                optionsRow(volumeWidth: 60)
+                HStack(spacing: 4) {
+                    rateButton
+                    repeatButton
+                    playlistButton
+                }
             }
             .environment(\.layoutDirection, .leftToRight)
         }
-        .padding(8)
+        .padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 18)   // شريط سفلي خاص بمقبض تغيير الحجم
         .frame(width: s.width, height: s.height)
         .environment(\.layoutDirection, settings.arabic ? .rightToLeft : .leftToRight)
         .background(t.background.opacity(0.94))
         .overlay(CornerBrackets().stroke(t.accent, lineWidth: 1.5))
         .overlay(RoundedRectangle(cornerRadius: 3).stroke(t.dim, lineWidth: 0.6))
         .shadow(color: t.accent.opacity(0.45), radius: 12)
-        .overlay(alignment: .bottomTrailing) { resizeHandle(size: s, bounds: bounds) }
+        .overlay(alignment: .bottomTrailing) { resizeHandle(size: s, bounds: bounds).offset(x: 5, y: 5) }   // المقبض على الحافة خارج منطقة الأزرار
+    }
+
+    private func transport(full: Bool) -> some View {
+        HStack(spacing: 6) {
+            Button { mp.previous() } label: { Image(systemName: "backward.end.fill") }
+            if full { Button { mp.skip(-10) } label: { Image(systemName: "gobackward.10") } }
+            Button { mp.toggle() } label: { Image(systemName: mp.isPlaying ? "pause.fill" : "play.fill").frame(width: 22) }
+                .buttonStyle(HUDButtonStyle(active: true))
+            if full { Button { mp.skip(10) } label: { Image(systemName: "goforward.10") } }
+            Button { mp.next() } label: { Image(systemName: "forward.end.fill") }
+        }
+        .buttonStyle(HUDButtonStyle())
+        .fixedSize()
+    }
+
+    private func optionsRow(volumeWidth: CGFloat) -> some View {
+        let t = settings.theme
+        return HStack(spacing: 6) {
+            Image(systemName: mp.volume == 0 ? "speaker.slash" : "speaker.wave.2").font(.system(size: 11)).foregroundStyle(t.accent)
+            GlowSlider(value: $mp.volume).frame(width: volumeWidth)
+            Spacer(minLength: 4)
+            rateButton
+            repeatButton
+            playlistButton
+        }
+        .frame(minWidth: volumeWidth + 150)
+    }
+
+    private var rateButton: some View {
+        Button { mp.cycleRate() } label: { Text(rateLabel).frame(minWidth: 30) }
+            .buttonStyle(HUDButtonStyle())
+            .accessibilityLabel(tr("Speed", "السرعة"))
+            .fixedSize()
+    }
+
+    private var repeatButton: some View {
+        Button { mp.cycleRepeat() } label: { Image(systemName: mp.repeatMode.icon) }
+            .buttonStyle(HUDButtonStyle(active: mp.repeatMode != .off))
+            .accessibilityLabel(tr("Repeat", "تكرار"))
+            .fixedSize()
+    }
+
+    private var playlistButton: some View {
+        Button { mp.showPlaylist.toggle() } label: { Image(systemName: "list.bullet") }
+            .buttonStyle(HUDButtonStyle(active: mp.showPlaylist))
+            .accessibilityLabel(tr("Playlist", "قائمة التشغيل"))
+            .fixedSize()
     }
 
     private var rateLabel: String {
@@ -300,7 +337,7 @@ struct MediaPlayerOverlay: View {
             .rotationEffect(.degrees(90))
             .font(.system(size: 9, weight: .bold))
             .foregroundStyle(t.accent.opacity(0.8))
-            .frame(width: 22, height: 22)
+            .frame(width: 18, height: 18)
             .contentShape(Rectangle())
             .gesture(DragGesture(coordinateSpace: .global)
                 .onChanged { g in

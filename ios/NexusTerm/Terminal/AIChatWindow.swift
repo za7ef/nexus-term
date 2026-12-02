@@ -89,6 +89,8 @@ final class AIChat: ObservableObject {
 
 struct AIChatOverlay: View {
     @ObservedObject private var chat = AIChat.shared
+    @AppStorage("aiProvider") private var providerRaw = "device"
+    @AppStorage("aiModelChange") private var modelStamp = 0.0
     @EnvironmentObject private var settings: AppSettings
     @State private var center: CGPoint?
     @State private var size = CGSize(width: 340, height: 420)
@@ -167,7 +169,7 @@ struct AIChatOverlay: View {
         return frame(VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Text(tr("AI CHAT", "محادثة AI")).font(Mono.font(10, .bold)).tracking(hudTracking(tr("AI CHAT", "محادثة AI"), 1.5))
-                Text(tr("on-device", "على الجهاز")).font(Mono.font(9)).foregroundStyle(t.accent.opacity(0.6))
+                Text(AIConfig.label).font(Mono.font(9)).foregroundStyle(t.accent.opacity(0.6)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 4)
                 Button { chat.newChat() } label: { Image(systemName: "square.and.pencil").frame(width: 12, height: 10) }
                     .buttonStyle(HUDButtonStyle())
@@ -188,8 +190,9 @@ struct AIChatOverlay: View {
                 ScrollView {
                     LazyVStack(spacing: 8) {
                         if chat.messages.isEmpty {
-                            Text(tr("Ask anything. Runs on Apple's on-device model, offline.",
-                                    "اسأل أي شيء. يعمل بنموذج أبل على الجهاز بدون إنترنت."))
+                            Text(AIConfig.provider == .device
+                                 ? tr("Ask anything. Runs on Apple's on-device model, offline.", "اسأل أي شيء. يعمل بنموذج أبل على الجهاز بدون إنترنت.")
+                                 : tr("Ask anything. Messages are sent to ", "اسأل أي شيء. الرسائل تُرسل إلى ") + AIConfig.label)
                                 .font(Mono.font(11)).foregroundStyle(t.accent.opacity(0.6))
                                 .multilineTextAlignment(.center).padding(.top, 20)
                         }
@@ -221,9 +224,9 @@ struct AIChatOverlay: View {
                 }
             }
         }
-        .padding(8)
+        .padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 18)   // شريط سفلي خاص بمقبض تغيير الحجم
         .frame(width: s.width, height: s.height))
-        .overlay(alignment: .bottomTrailing) { resizeHandle(s, b) }
+        .overlay(alignment: .bottomTrailing) { resizeHandle(s, b).offset(x: 5, y: 5) }   // المقبض على الحافة خارج منطقة الأزرار
     }
 
     private func bubble(_ m: ChatMessage) -> some View {
@@ -258,7 +261,7 @@ struct AIChatOverlay: View {
             .rotationEffect(.degrees(90))
             .font(.system(size: 9, weight: .bold))
             .foregroundStyle(t.accent.opacity(0.8))
-            .frame(width: 22, height: 22)
+            .frame(width: 18, height: 18)
             .contentShape(Rectangle())
             .gesture(DragGesture(coordinateSpace: .global)
                 .onChanged { g in

@@ -60,7 +60,6 @@ struct MainView: View {
     @EnvironmentObject private var settings: AppSettings
     @ObservedObject private var router = Router.shared
     @ObservedObject private var updater = UpdateChecker.shared
-    @State private var keyboardVisible = true
     @State private var appeared = false
 
     var body: some View {
@@ -165,13 +164,6 @@ struct MainView: View {
                 .buttonStyle(HUDButtonStyle(active: router.tab == tab))
                 .accessibilityLabel(tab.title)
             }
-            if router.tab == .term && !settings.systemKeyboard {
-                Button { keyboardVisible.toggle(); SoundFX.shared.play(.keyboard, volume: 0.5) } label: {
-                    Image(systemName: keyboardVisible ? "keyboard.chevron.compact.down" : "keyboard")
-                        .frame(width: 18, height: 14)
-                }
-                .buttonStyle(HUDButtonStyle())
-            }
             Button { router.showSettings = true; SoundFX.shared.play(.expand, volume: 0.5) } label: {
                 Image(systemName: "gearshape").frame(width: 18, height: 14)
             }
@@ -185,7 +177,7 @@ struct MainView: View {
         case .term:
             VStack(spacing: 6) {
                 if !wide { StatusStrip() }
-                TerminalView(showKeyboard: keyboardVisible)
+                TerminalView()
             }
         case .sys:
             ScrollView(showsIndicators: false) {

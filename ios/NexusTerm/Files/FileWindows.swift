@@ -162,9 +162,9 @@ private struct FloatingFileWindow: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
         }
-        .padding(8)
+        .padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 18)   // شريط سفلي خاص بمقبض تغيير الحجم
         .frame(width: s.width, height: s.height))
-        .overlay(alignment: .bottomTrailing) { resizeHandle(s) }
+        .overlay(alignment: .bottomTrailing) { resizeHandle(s).offset(x: 5, y: 5) }   // المقبض على الحافة خارج منطقة الأزرار
     }
 
     private func resizeHandle(_ s: CGSize) -> some View {
@@ -173,7 +173,7 @@ private struct FloatingFileWindow: View {
             .rotationEffect(.degrees(90))
             .font(.system(size: 9, weight: .bold))
             .foregroundStyle(t.accent.opacity(0.8))
-            .frame(width: 22, height: 22)
+            .frame(width: 18, height: 18)
             .background(t.background.opacity(0.6))
             .contentShape(Rectangle())
             .gesture(DragGesture(coordinateSpace: .global)

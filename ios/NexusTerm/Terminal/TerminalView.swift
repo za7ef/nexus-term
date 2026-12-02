@@ -4,7 +4,6 @@ import SwiftUI
 struct TerminalView: View {
     @ObservedObject var engine = TerminalEngine.shared
     @EnvironmentObject private var settings: AppSettings
-    var showKeyboard = true
     @ObservedObject private var focus = InputFocus.shared
     @FocusState private var fieldFocused: Bool
     @State private var cursorOn = true
@@ -44,7 +43,7 @@ struct TerminalView: View {
                     .onAppear { proxy.scrollTo("prompt", anchor: .bottom) }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { if settings.systemKeyboard { fieldFocused = true } else if focus.fieldActive { focus.releaseField() } }
+                .onTapGesture { if settings.systemKeyboard { fieldFocused = true } else if focus.fieldActive { focus.releaseField() } else if engine.keyboardHidden { engine.keyboardHidden = false } }
                 // الطرفية من اليسار لليمين دائمًا (الأوامر والمسارات إنجليزية)، والأسطر العربية تُحاذى لليمين
                 .environment(\.layoutDirection, .leftToRight)
             }
@@ -64,9 +63,21 @@ struct TerminalView: View {
                     .frame(width: 1, height: 1)
                     .opacity(0.01)
                     .onAppear { fieldFocused = true }
-            } else if showKeyboard && !focus.fieldActive {
-                KeyboardView(engine: engine)
+            } else if !focus.fieldActive {
+                if engine.keyboardHidden {
+                    // طريقة واضحة لإرجاع الكيبورد: هذا الزر، أو لمس الطرفية
+                    HStack {
+                        Spacer()
+                        Button { engine.keyboardHidden = false; SoundFX.shared.play(.keyboard, volume: 0.5) } label: {
+                            Label(tr("Keyboard", "الكيبورد"), systemImage: "keyboard")
+                        }
+                        .buttonStyle(HUDButtonStyle())
+                    }
                     .padding(.horizontal, 2)
+                } else {
+                    KeyboardView(engine: engine)
+                        .padding(.horizontal, 2)
+                }
             }
         }
         .onReceive(blink) { _ in cursorOn.toggle() }

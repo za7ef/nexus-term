@@ -34,8 +34,17 @@ final class TerminalAI {
     If you are not sure about a fact, say so instead of guessing.
     """
 
-    /// سبب عدم التوفر، أو nil إذا كان النموذج جاهزًا.
+    private var windowHistory: [ChatTurn] = []
+    private var chatHistory: [ChatTurn] = []
+
+    /// سبب عدم التوفر للمزود المختار، أو nil إذا كان جاهزًا.
     func unavailableReason() -> String? {
+        let p = AIConfig.provider
+        if p != .device { return RemoteAI.notReadyReason(p) }
+        return deviceUnavailableReason()
+    }
+
+    private func deviceUnavailableReason() -> String? {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
@@ -59,12 +68,16 @@ final class TerminalAI {
                   "نموذج الجهاز يحتاج iOS 26 أو أحدث مع Apple Intelligence.")
     }
 
-    func resetChat() { chatSession = nil }
-    func resetWindow() { windowSession = nil }
+    func resetChat() { chatSession = nil; chatHistory = [] }
+    func resetWindow() { windowSession = nil; windowHistory = [] }
 
     /// يرسل السؤال ويستدعي onText بالنص الكامل حتى الآن مع كل جزء جديد.
     func ask(_ prompt: String, keepContext: Bool, window: Bool = false, onText: @escaping (String) -> Void) async -> AIReply? {
         if let reason = unavailableReason() { return .unavailable(reason) }
+        let provider = AIConfig.provider
+        if provider != .device {
+            return await askRemote(provider, prompt, keepContext: keepContext, window: window, onText: onText)
+        }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             let session: LanguageModelSession
@@ -110,5 +123,32 @@ final class TerminalAI {
         }
         #endif
         return .unavailable(unavailableReason() ?? "")
+    }
+
+    /// مزود عبر مفتاح API؛ عند الفشل يُعاد السبب كما هو بلا تحويل لنموذج آخر.
+    private func askRemote(_ p: AIProvider, _ prompt: String, keepContext: Bool, window: Bool,
+                           onText: @escaping (String) -> Void) async -> AIReply? {
+        var history = window ? windowHistory : (keepContext ? chatHistory : [])
+        history.append(ChatTurn(fromUser: true, text: prompt))
+        if history.count > 40 { history.removeFirst(history.count - 40) }
+        final class Box { var text = "" }
+        let box = Box()
+        do {
+            try await RemoteAI.stream(p, history: history, instructions: Self.instructions) { piece in
+                box.text += piece
+                onText(box.text)
+            }
+        } catch is CancellationError {
+            return .failed("^C")
+        } catch let e as RemoteAIError {
+            return .failed("\(p.shortName): " + e.message)
+        } catch {
+            return .failed("\(p.shortName): " + error.localizedDescription)
+        }
+        let full = box.text
+        if full.isEmpty { return .failed(tr("\(p.shortName): empty reply.", "\(p.shortName): رد فارغ.")) }
+        history.append(ChatTurn(fromUser: false, text: full))
+        if window { windowHistory = history } else if keepContext { chatHistory = history }
+        return nil
     }
 }

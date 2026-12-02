@@ -331,9 +331,11 @@ final class SpectrumAnalyzer {
             var sum: Float = 0
             for k in max(lo, 1)..<min(hi, half) { sum += mags[k] }
             let avg = sum / Float(max(hi - lo, 1))
-            let db = 10 * log10(avg + 1e-12)          // تقريبًا من -100 إلى 20
-            let v = max(0, min(1, (db + 60) / 60))
-            smoothed[b] = max(v, smoothed[b] * 0.82)  // صعود سريع وهبوط ناعم
+            // vDSP_fft_zrip لا يطبّع النتيجة: القيمة مضروبة في (2·n)² تقريبًا، فبدون القسمة كانت كل الأعمدة مشبعة
+            let norm = avg / Float(4 * Self.n * Self.n)
+            let db = 10 * log10(norm + 1e-12)          // 0 dBFS للإشارة الكاملة
+            let v = max(0, min(1, (db + 75) / 65))
+            smoothed[b] = max(v, smoothed[b] * 0.85)  // صعود سريع وهبوط ناعم
             out[b] = smoothed[b]
         }
         return out
