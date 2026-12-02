@@ -306,7 +306,7 @@ final class AppKeyboardInputView: UIInputView {
         if let web = WebKeyboard.activeContent, web.isFirstResponder { return web }
         guard let r = UIResponder.current else { return nil }
         if r is UIKeyInput { return r }
-        if let web = WebKeyboard.activeContent, web.window != nil { return web }
+        if let web = WebKeyboard.activeContent as? UIView, web.window != nil { return web }
         return r
     }
 
