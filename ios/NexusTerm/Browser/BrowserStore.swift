@@ -168,22 +168,17 @@ extension BrowserTab: WKUIDelegate {
         return tab.webView
     }
 
-    /// قائمة الضغط المطوّل على الروابط: فتح، فتح في تبويب جديد، نسخ الرابط فقط.
+    /// قائمة الضغط المطوّل على الروابط بثيم الواجهة: فتح، فتح في تبويب جديد، نسخ الرابط فقط.
     func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let link = elementInfo.linkURL, Self.allowedScheme(link) else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            UIMenu(title: link.absoluteString, children: [
-                UIAction(title: tr("Open", "فتح"), image: UIImage(systemName: "arrow.up.right.square")) { _ in
-                    Task { @MainActor in self?.load(link) }
-                },
-                UIAction(title: tr("Open in new tab", "فتح في تبويب جديد"), image: UIImage(systemName: "plus.square.on.square")) { _ in
-                    Task { @MainActor in self?.store?.addTab(url: link) }
-                },
-                UIAction(title: tr("Copy link", "نسخ الرابط"), image: UIImage(systemName: "link")) { _ in
-                    UIPasteboard.general.url = link
-                },
-            ])
-        }
+        let r = webView.convert(webView.bounds, to: nil)
+        let anchor = CGRect(x: r.midX - 1, y: r.minY + r.height * 0.3, width: 2, height: 2)
+        HUDMenuCenter.shared.show(title: link.absoluteString, items: [
+            HUDMenuItem(title: tr("Open", "فتح"), icon: "arrow.up.right.square") { [weak self] in self?.load(link) },
+            HUDMenuItem(title: tr("Open in new tab", "فتح في تبويب جديد"), icon: "plus.square.on.square") { [weak self] in self?.store?.addTab(url: link) },
+            HUDMenuItem(title: tr("Copy link", "نسخ الرابط"), icon: "link") { UIPasteboard.general.url = link },
+        ], anchor: anchor)
+        return nil
     }
 
     func webViewDidClose(_ webView: WKWebView) {

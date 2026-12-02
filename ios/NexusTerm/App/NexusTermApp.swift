@@ -111,6 +111,8 @@ struct MainView: View {
 
                 AIChatOverlay()
 
+                HUDMenuLayer()
+
                 if let toast = router.toast {
                     VStack {
                         Spacer()

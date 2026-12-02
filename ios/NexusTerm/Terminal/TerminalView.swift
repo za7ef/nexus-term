@@ -26,9 +26,11 @@ struct TerminalView: View {
                                     .multilineTextAlignment(rtl ? .trailing : .leading)
                                     .frame(maxWidth: .infinity, alignment: rtl ? .trailing : .leading)
                                     .transition(.opacity)
-                                    .contextMenu {
-                                        Button { UIPasteboard.general.string = line.text } label: { Label(tr("Copy line", "نسخ السطر"), systemImage: "doc.on.doc") }
-                                        Button { UIPasteboard.general.string = engine.lines.map(\.text).joined(separator: "\n") } label: { Label(tr("Copy all output", "نسخ كل السجل"), systemImage: "doc.on.doc.fill") }
+                                    .hudContextMenu {
+                                        [HUDMenuItem(title: tr("Copy line", "نسخ السطر"), icon: "doc.on.doc") { UIPasteboard.general.string = line.text },
+                                         HUDMenuItem(title: tr("Copy all output", "نسخ كل السجل"), icon: "doc.on.doc.fill") {
+                                             UIPasteboard.general.string = engine.lines.map(\.text).joined(separator: "\n")
+                                         }]
                                     }
                             }
                             promptLine.id("prompt")
