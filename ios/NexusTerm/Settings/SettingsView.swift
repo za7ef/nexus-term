@@ -3,6 +3,7 @@ import SwiftUI
 import WebKit
 
 struct SettingsView: View {
+    @AppStorage(WebKeyboard.disabledKey) private var webSystemKeyboard = false
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
     @State private var clearedData = false
@@ -69,6 +70,9 @@ struct SettingsView: View {
                                           "كيبورد التطبيق (بالعربي والإنجليزي) يُستخدم في كل مكان: الطرفية، وشريط العنوان، وحقول صفحات الويب، ومحرر النصوص، وحقول الأسماء. عند التفعيل تُستخدم لوحة مفاتيح iOS بدلًا منه في كل هذه الأماكن.")) {
                         Toggle(tr("Use device keyboard", "استخدام كيبورد الجهاز"), isOn: $settings.systemKeyboard)
                             .onChange(of: settings.systemKeyboard) { _, _ in UIResponder.current?.reloadInputViews() }
+                        if !settings.systemKeyboard {
+                            Toggle(tr("Device keyboard in web pages", "كيبورد الجهاز في صفحات الويب"), isOn: $webSystemKeyboard)
+                        }
                     }
 
                     HUDSection(title: tr("MAP", "الخريطة"), footer: tr("The approximate location is requested from the public IP through an external service, without device location permission.", "يُطلب الموقع التقريبي من العنوان العام عبر خدمة خارجية، دون صلاحية الموقع في الجهاز.")) {

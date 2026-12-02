@@ -298,8 +298,20 @@ final class AppKeyboardInputView: UIInputView {
     /// كيبورد الحقول، أو nil عند اختيار كيبورد الجهاز من الإعدادات.
     static var active: UIView? { wanted ? instance : nil }
 
+    /// الحقل الذي يستقبل الكتابة.
+    /// في صفحات الويب يكون المستجيب الأول WKContentView، لكنه يرفض الأوامر غير المعروفة في canPerformAction،
+    /// فحيلة sendAction(to: nil) تتخطاه وتصل إلى WKWebView (الذي لا يكتب). لذلك يُحفظ WKContentView نفسه
+    /// لحظة طلبه لكيبورد التطبيق، ويُستخدم مباشرة ما دام هو المستجيب الأول.
+    private static func target() -> UIResponder? {
+        if let web = WebKeyboard.activeContent, web.isFirstResponder { return web }
+        guard let r = UIResponder.current else { return nil }
+        if r is UIKeyInput { return r }
+        if let web = WebKeyboard.activeContent, web.window != nil { return web }
+        return r
+    }
+
     private static func send(_ event: KeyEvent) {
-        guard let responder = UIResponder.current else { return }
+        guard let responder = target() else { return }
         let input = responder as? UIKeyInput
         switch event {
         case .text(let s): input?.insertText(s)
@@ -339,6 +351,8 @@ enum WebKeyboard {
     private static var verified = false
     private static var originalInput: IMP?
     private static var originalAccessory: IMP?
+    /// آخر WKContentView طلب كيبورد التطبيق (مرجع ضعيف).
+    static weak var activeContent: UIResponder?
 
     /// يُستدعى مرة عند بدء التطبيق.
     static func checkPreviousCrash() {
@@ -379,7 +393,10 @@ enum WebKeyboard {
             if enabled, AppKeyboardInputView.wanted {
                 // العلم يُحفظ قبل أي عمل، حتى يُعطَّل المسار في التشغيل التالي لو أُغلق التطبيق
                 if !verified { UserDefaults.standard.set(true, forKey: pendingKey); UserDefaults.standard.synchronize() }
-                if let v = AppKeyboardInputView.active { return v }
+                if let v = AppKeyboardInputView.active {
+                    activeContent = obj as? UIResponder
+                    return v
+                }
             }
             guard let imp = originalInput else { return nil }
             return unsafeBitCast(imp, to: Getter.self)(obj, inputSel)

@@ -15,7 +15,7 @@ struct FilesView: View {
     @State private var importSource: ImportSource?
     @AppStorage("filesViewMode") private var viewModeRaw = FilesViewMode.list.rawValue
     @AppStorage("filesSortMode") private var sortRaw = FilesSortMode.name.rawValue
-    // السحب والإفلات (إحداثيات المساحة "files")
+    // السحب والإفلات: كل المواقع بإحداثيات الشاشة (global) لأنها هندسية ولا تنقلب في الواجهة العربية
     @State private var frames: [String: CGRect] = [:]
     @State private var upFrame: CGRect = .zero
     @State private var dragging: FileItem?
@@ -56,8 +56,8 @@ struct FilesView: View {
                     .buttonStyle(HUDButtonStyle(active: hover == .up)).disabled(atRoot)
                     .shadow(color: hover == .up ? t.accent : .clear, radius: 8)
                     .background(GeometryReader { g in
-                        Color.clear.onAppear { upFrame = g.frame(in: .named("files")) }
-                            .onChange(of: g.frame(in: .named("files"))) { _, f in upFrame = f }
+                        Color.clear.onAppear { upFrame = g.frame(in: .global) }
+                            .onChange(of: g.frame(in: .global)) { _, f in upFrame = f }
                     })
                 Text(fs.displayPath(router.filesPath))
                     .font(Mono.font(12, .semibold)).foregroundStyle(t.accent)
@@ -104,7 +104,6 @@ struct FilesView: View {
             }
             .foregroundStyle(t.dim)
         }
-        .coordinateSpace(name: "files")
         .onPreferenceChange(FrameKey.self) { frames.merge($0) { _, new in new } }
         .overlay { dragGhost }
         .onAppear(perform: reload)
@@ -220,14 +219,14 @@ struct FilesView: View {
             }
             .opacity(dragging?.id == item.id ? 0.35 : 1)
             .background(GeometryReader { g in
-                Color.clear.preference(key: FrameKey.self, value: [item.id: g.frame(in: .named("files"))])
+                Color.clear.preference(key: FrameKey.self, value: [item.id: g.frame(in: .global)])
             })
             .background(FrameReader(id: "item:" + item.id))
             .contentShape(Rectangle())
             .onTapGesture { open(item) }
             .gesture(
                 LongPressGesture(minimumDuration: 0.4)
-                    .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("files")))
+                    .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
                     .onChanged { v in
                         switch v {
                         case .second(true, let drag):
@@ -296,10 +295,9 @@ struct FilesView: View {
             .overlay(RoundedRectangle(cornerRadius: 3).stroke(t.accent, lineWidth: 1))
             .shadow(color: t.accent.opacity(0.6), radius: 8)
             .fixedSize()
-            .position(x: dragPoint.x, y: dragPoint.y - 30)
-            .allowsHitTesting(false)
             .environment(\.layoutDirection, settings.arabic ? .rightToLeft : .leftToRight)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlayPosition(global: CGPoint(x: dragPoint.x, y: dragPoint.y - 30))
+            .allowsHitTesting(false)
             // الموضع بإحداثيات هندسية ثابتة حتى يتبع الإصبع في الواجهة العربية
             .environment(\.layoutDirection, .leftToRight)
         }
@@ -568,5 +566,16 @@ final class ThumbCache {
         guard let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: req) else { return nil }
         cache.setObject(rep.uiImage, forKey: key)
         return rep.uiImage
+    }
+}
+
+extension View {
+    /// يضع العنصر عند نقطة بإحداثيات الشاشة داخل حاوية بإحداثيات LTR ثابتة.
+    func overlayPosition(global p: CGPoint) -> some View {
+        GeometryReader { g in
+            let o = g.frame(in: .global).origin
+            self.position(x: p.x - o.x, y: p.y - o.y)
+        }
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
