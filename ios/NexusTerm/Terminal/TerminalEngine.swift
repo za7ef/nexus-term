@@ -43,7 +43,7 @@ final class TerminalEngine: ObservableObject {
         ("nslookup <host>", "resolve a hostname", "استعلام DNS عن اسم نطاق"),
         ("curl <url>", "fetch a URL and print the start of it", "جلب رابط وعرض بدايته"),
         ("play <file>", "play audio/video in the floating player", "تشغيل صوت أو فيديو في المشغل العائم"),
-        ("ai [question]", "open the AI chat window (on-device model)", "فتح نافذة محادثة الذكاء الاصطناعي (نموذج الجهاز)"),
+        ("ai [question]", "open the AI chat window; a question is sent there", "فتح نافذة محادثة الذكاء الاصطناعي، والسؤال يُرسل فيها"),
         ("open <url|file>", "open in the built-in browser / viewer", "فتح في المتصفح أو العارض الداخلي"),
         ("search <words>", "web search in the built-in browser", "بحث في الويب داخل المتصفح"),
         ("web | files | sys", "switch view", "التنقل بين الأقسام"),
@@ -186,17 +186,7 @@ final class TerminalEngine: ObservableObject {
         if history.last != trimmed { history.append(trimmed) }
         if history.count > 200 { history.removeFirst() }
         guard !busy else { err(tr("busy: press ^C to interrupt", "أمر قيد التنفيذ: اضغط ^C لإيقافه")); return }
-        if aiMode {
-            switch trimmed.lowercased() {
-            case "exit", "quit", "q":
-                aiMode = false
-                TerminalAI.shared.resetChat()
-                print(tr("left AI chat.", "تم الخروج من محادثة الذكاء الاصطناعي."), .system)
-            case "clear", "cls": clear()
-            default: askAI(trimmed, keepContext: true)
-            }
-            return
-        }
+        if aiMode { aiMode = false }
         run(trimmed)
     }
 
@@ -303,8 +293,10 @@ final class TerminalEngine: ObservableObject {
         case "exit", "logout": clear(); boot()
         case "sudo": err(tr("sudo: permission denied. iOS apps run in a sandbox.", "sudo: الصلاحية مرفوضة. تطبيقات iOS تعمل داخل حاوية معزولة.")); SoundFX.shared.play(.denied, volume: 0.6)
         default:
-            // أي إدخال ليس أمرًا معروفًا يذهب إلى نموذج الجهاز
-            askAI(line, keepContext: false)
+            // الذكاء الاصطناعي لا يرد داخل الطرفية؛ المحادثة في نافذة ai فقط
+            err(tr("\(cmd): command not found. Type help", "\(cmd): الأمر غير موجود. اكتب help"))
+            print(tr("tip: to chat with the AI, type ai", "تلميح: للمحادثة مع الذكاء الاصطناعي اكتب ai"), .system)
+            SoundFX.shared.play(.denied, volume: 0.4)
         }
     }
 

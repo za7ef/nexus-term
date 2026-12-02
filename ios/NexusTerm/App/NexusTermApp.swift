@@ -56,10 +56,23 @@ struct RootView: View {
     }
 }
 
+/// عدد التبويبات بصيغة الجمع الصحيحة.
+func tabsLabel(_ n: Int) -> String {
+    guard AppSettings.shared.arabic else { return n == 1 ? "1 TAB" : "\(n) TABS" }
+    switch n {
+    case 0: return "لا تبويبات"
+    case 1: return "تبويب واحد"
+    case 2: return "تبويبان"
+    case 3...10: return "\(n) تبويبات"
+    default: return "\(n) تبويبًا"
+    }
+}
+
 struct MainView: View {
     @EnvironmentObject private var settings: AppSettings
     @ObservedObject private var router = Router.shared
     @ObservedObject private var updater = UpdateChecker.shared
+    @ObservedObject private var browser = BrowserStore.shared
     @State private var appeared = false
 
     var body: some View {
@@ -197,7 +210,7 @@ struct MainView: View {
         case .files:
             Panel(title: tr("FILESYSTEM", "نظام الملفات"), trailing: tr("PRIVATE", "خاص")) { FilesView() }
         case .web:
-            Panel(title: tr("BROWSER", "المتصفح"), trailing: "\(BrowserStore.shared.tabs.count) \(tr("TABS", "تبويبات"))") { BrowserView() }
+            Panel(title: tr("BROWSER", "المتصفح"), trailing: tabsLabel(browser.tabs.count)) { BrowserView() }
         }
     }
 }
